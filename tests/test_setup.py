@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import socket
 import sys
+from unittest.mock import patch
 
 import pytest
 
@@ -83,19 +84,21 @@ async def running(config: Path):
     )
     for name in [n for n in sys.modules if n.startswith("custom_components")]:
         del sys.modules[name]
-    hass = await bootstrap.async_setup_hass(
-        RuntimeConfig(config_dir=str(config), skip_pip=False)
-    )
+    # Can only be turned on once per process.
+    with patch("homeassistant.block_async_io.enable"):
+        hass = await bootstrap.async_setup_hass(
+            RuntimeConfig(config_dir=str(config), skip_pip=False)
+        )
     assert hass is not None
     assert loader.DATA_CUSTOM_COMPONENTS in hass.data
     try:
         await hass.async_start()
 
-        prompts = []
+        prompts, answers = [], {}
 
         async def generate_data(call):
             prompts.append(call.data["task_name"])
-            return {"data": {}}
+            return {"data": answers.pop(call.data["task_name"], {})}
 
         hass.services.async_register(
             "ai_task",
@@ -103,7 +106,7 @@ async def running(config: Path):
             generate_data,
             supports_response=SupportsResponse.ONLY,
         )
-        hass.prompts = prompts
+        hass.prompts, hass.answers = prompts, answers
         flow = await hass.config_entries.flow.async_init(
             "food_planning", context={"source": "user"}
         )
@@ -228,5 +231,107 @@ def test_set_up_use_reload_and_unload(tmp_path):
         assert await hass.config_entries.async_reload(entry.entry_id)
         assert hass.states.get("sensor.food_planning_recipes").state == "2"
         assert await hass.config_entries.async_unload(entry.entry_id)
+
+    run(tmp_path, scenario)
+
+
+@pytest.mark.filterwarnings("ignore::DeprecationWarning")
+def test_import_and_shop_with_one_ai_call(tmp_path):
+    async def scenario(hass, client):
+        await asyncio.sleep(1.5)  # the first naming of the old data
+        hass.prompts.clear()
+        hass.answers["Food Planning recipe import"] = {
+            "is_recipe": True,
+            "title": "Tacos",
+            "ingredients": ["500 g köttfärs", "2 finhackade lökar", "salt"],
+            "products": ["köttfärs | meat", "gul lök | fruit_veg", "- | spices"],
+            "steps": ["Stek."],
+            "categories": ["Middag"],
+            "total_minutes": "25 min",
+        }
+        result = await client.call(
+            type="call_service",
+            domain="food_planning",
+            service="import_recipe",
+            service_data={"text": "Tacos ...", "add_to_shopping_list": True},
+            return_response=True,
+        )
+        assert result["success"], result
+        assert result["result"]["response"]["total_minutes"] == 25
+
+        async def items():
+            result = await client.call(
+                type="todo/item/list", entity_id="todo.food_planning_shopping_list"
+            )
+            return [i["summary"] for i in result["result"]["items"]]
+
+        # Added up with what was there, sorted by section, salt left out.
+        await asyncio.sleep(2.5)
+        assert await items() == ["2 finhackade lökar", "1 kg köttfärs", "Mjölk"]
+        # Adding it again changes nothing.
+        await hass.services.async_call(
+            "food_planning",
+            "add_recipe_to_shopping_list",
+            {"recipe": "Tacos"},
+            blocking=True,
+        )
+        assert await items() == ["2 finhackade lökar", "1 kg köttfärs", "Mjölk"]
+        # Known products by voice, planning, shopping and cooking: no AI.
+        for item in ("Mjölk", "2 lökar"):
+            await hass.services.async_call(
+                "todo",
+                "add_item",
+                {"entity_id": "todo.food_planning_shopping_list", "item": item},
+                blocking=True,
+            )
+        for action in ("plan", "shop"):
+            result = await client.call(type="food_planning/week/update", action=action)
+            assert result["success"]
+        await hass.services.async_call(
+            "food_planning", "mark_cooked", {"recipe": "Tacos"}, blocking=True
+        )
+        await asyncio.sleep(2)
+        assert "Mjölk" in await items()
+        assert (await items()).count("Mjölk") == 1
+        assert hass.prompts.count("Food Planning recipe import") == 1
+        assert not [
+            p for p in hass.prompts if p.endswith(("merge", "dinners", "update"))
+        ]
+
+    run(tmp_path, scenario)
+
+
+@pytest.mark.filterwarnings("ignore::DeprecationWarning")
+def test_ai_entity_can_be_cleared(tmp_path):
+    async def scenario(hass, client):
+        entry = hass.config_entries.async_entries("food_planning")[0]
+        hass.config_entries.async_update_entry(
+            entry,
+            options={
+                **entry.options,
+                "ai_task_entity": "ai_task.old",
+                "update_pantry": True,
+                "weekly_new_ideas": True,
+            },
+        )
+        await hass.async_block_till_done()
+        flow = await hass.config_entries.options.async_init(entry.entry_id)
+        assert flow["type"] == "form", flow
+        result = await hass.config_entries.options.async_configure(
+            flow["flow_id"],
+            {
+                "language": "Swedish",
+                "merge_shopping": True,
+                "sort_shopping": True,
+                "admin_only": False,
+                "weekly": {"weekly_count": 4},
+                "offers_section": {"offers": False},
+            },
+        )
+        assert result["type"] == "create_entry", result
+        await hass.async_block_till_done()
+        assert "ai_task_entity" not in entry.options
+        assert entry.options["weekly_count"] == 4
+        assert entry.state.value == "loaded"
 
     run(tmp_path, scenario)

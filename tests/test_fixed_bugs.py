@@ -5,10 +5,14 @@ from __future__ import annotations
 import asyncio
 import json
 
-from fp import extraction, products, weekly
+from fp import weekly
+from fp.ai import answers, products
+from fp.domain.models import Recipe, ShoppingItem, WeekDinner, WeekPlan
 from fp.offers import matching
-from fp.store import Recipe, ShoppingItem, WeekDinner, WeekPlan
+from fp.sources import net, page
 import pytest
+
+from homeassistant.exceptions import HomeAssistantError
 
 
 def test_same_ingredient_in_two_recipes_is_added_up(store):
@@ -95,7 +99,7 @@ def test_finished_batch_is_saved_when_a_later_one_fails(
     texts = [f"vara {i}" for i in range(products.BATCH_SIZE * 2)]
     store.lists["shopping"] = [ShoppingItem(t) for t in texts]
     answer = [f"{n} | namn {n} | dairy" for n in range(1, products.BATCH_SIZE + 1)]
-    hass.services.answers = [{"names": answer}, extraction.HomeAssistantError("down")]
+    hass.services.answers = [{"names": answer}, HomeAssistantError("down")]
     asyncio.run(products.ProductNamer(hass, entry)._async_run())
     assert len(hass.services.calls) == 2
     saved = (store._store.data or {}).get("names", {})
@@ -103,7 +107,7 @@ def test_finished_batch_is_saved_when_a_later_one_fails(
 
 
 def test_time_with_unit():
-    assert extraction.as_minutes("30 min") == 30
+    assert answers.as_minutes("30 min") == 30
 
 
 def test_reviews_are_not_sent_to_the_ai():
@@ -112,8 +116,8 @@ def test_reviews_are_not_sent_to_the_ai():
         "name": "Soppa",
         "review": [{"reviewBody": "Jättegott"}],
     }
-    page = f'<script type="application/ld+json">{json.dumps(recipe)}</script>'
-    text = extraction._parse_page(page, "https://example.com").text
+    html = f'<script type="application/ld+json">{json.dumps(recipe)}</script>'
+    text = page._parse_page(html, "https://example.com").text
     assert "reviewBody" not in text
 
 
@@ -277,4 +281,4 @@ def test_breakfast_is_not_dinner_tonight():
     ],
 )
 def test_only_public_addresses_are_fetched(url, public):
-    assert extraction.is_public_url(url) is public
+    assert net.is_public_url(url) is public

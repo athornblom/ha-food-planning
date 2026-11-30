@@ -18,7 +18,7 @@ from homeassistant.util import dt as dt_util
 
 from .data import FoodPlanningConfigEntry, async_add_hooked_entities
 from .entity import FoodPlanningEntity
-from .images import image_url
+from .sources.images import image_url
 from .timers import STATUS_FINISHED, STATUS_RUNNING
 from .weekly import QUICK_MINUTES
 

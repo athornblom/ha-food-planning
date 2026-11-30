@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 
+from conftest import ROOT
 from fp.domain import quantities, words
 from fp.offers import matching
 import pytest
@@ -114,3 +115,13 @@ def test_matching_many_offers_is_fast():
     for i in range(800):
         matching.match_products(f"EKOLOGISK VARA {i % 50} ARLA", products)
     assert time.perf_counter() - start < 1.5
+
+
+def test_the_rules_know_nothing_of_home_assistant():
+    for path in (ROOT / "domain").glob("*.py"):
+        assert "homeassistant" not in path.read_text(), path.name
+
+
+def test_only_the_gateway_calls_the_ai():
+    callers = [p.name for p in ROOT.rglob("*.py") if '"ai_task",' in p.read_text()]
+    assert callers == ["gateway.py"]

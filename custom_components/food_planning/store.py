@@ -3,299 +3,41 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import asdict
 from typing import Any, Self
-from urllib.parse import parse_qsl, urlencode, urlparse
-from uuid import uuid4
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import STORAGE_KEY, STORAGE_VERSION
+from .domain.categories import DEFAULT_CATEGORIES, DEFAULT_CATEGORY_DESCRIPTIONS
+from .domain.links import url_key
+from .domain.models import (
+    ALWAYS_AVAILABLE,
+    MAX_COOKED,
+    RECIPE_SEPARATOR,
+    SHOPPING,
+    STATUS_COMPLETED,
+    STATUS_NEEDS_ACTION,
+    Recipe,
+    ShoppingItem,
+    WeekPlan,
+    from_dict,
+    name_key,
+    shopping_item_from_dict,
+    week_from_dict,
+)
 from .domain.quantities import parse, total
+from .domain.sections import SECTIONS
 from .domain.words import product_words, same_product
 
-STATUS_NEEDS_ACTION = "needs_action"
-STATUS_COMPLETED = "completed"
-# Recipe categories a new install starts with; users add and remove their own.
-# No "quick" category: the cooking time and the card's quick filter cover it.
-DEFAULT_CATEGORIES = {
-    "sv": [
-        "Frukost",
-        "Middag",
-        "Förrätt",
-        "Efterrätt",
-        "Bakning",
-        "Plockmat",
-        "Mellanmål",
-        "Soppa",
-        "Sallad",
-        "Vegetariskt",
-        "Matlåda",
-        "Helg",
-    ],
-    "en": [
-        "Breakfast",
-        "Dinner",
-        "Starter",
-        "Dessert",
-        "Baking",
-        "Finger food",
-        "Snack",
-        "Soup",
-        "Salad",
-        "Vegetarian",
-        "Lunch box",
-        "Weekend",
-    ],
-}
-
-# What each default category means, told to the AI so it picks well, with
-# examples from each language's own food culture. Keyed by lowercase name;
-# users can write their own in the category editor.
-_SV_DESCRIPTIONS = {
-    "frukost": (
-        "Äts på morgonen: gröt, filmjölk eller yoghurt med müsli, ägg, "
-        "smörgåsar, frukostbullar, pannkakor."
-    ),
-    "middag": (
-        "En huvudrätt till lunch eller middag: köttbullar med potatis, "
-        "pasta, gryta, fiskgratäng, tacos, pyttipanna."
-    ),
-    "förrätt": (
-        "En liten rätt som serveras vid bordet före huvudrätten: toast "
-        "skagen, löjromstoast, carpaccio, en liten soppa."
-    ),
-    "efterrätt": (
-        "Något sött efter maten: kladdkaka med grädde, äppelpaj med "
-        "vaniljsås, pannacotta, glass, chokladmousse."
-    ),
-    "bakning": (
-        "Bakas av deg eller smet: bröd, kanelbullar, småkakor, mjuka kakor, tårtor."
-    ),
-    "plockmat": (
-        "Smårätter att ställa fram och dela, gärna till dryck, mingel eller "
-        "fredagsmys: chips och dipp, ostbricka, oliver, tapas, minipizzor, "
-        "nötter, snacks, salt eller sött."
-    ),
-    "mellanmål": (
-        "Något litet och vardagligt för en person mellan måltiderna: "
-        "smörgås, knäckebröd med ost, yoghurt, frukt, smoothie. Inte mat "
-        "att ställa fram och dela."
-    ),
-    "soppa": (
-        "Soppa eller gryta som äts med sked: ärtsoppa, köttsoppa, fisksoppa, linssoppa."
-    ),
-    "sallad": (
-        "Sallad som måltid eller tillbehör: kycklingsallad, pastasallad, coleslaw."
-    ),
-    "vegetariskt": "Innehåller inget kött, ingen fågel och ingen fisk.",
-    "matlåda": (
-        "Håller sig och går bra att värma: bra att laga i stor sats och ta "
-        "med till jobbet."
-    ),
-    "helg": (
-        "Tar längre tid eller är lite finare: söndagsstek, långkok, middag "
-        "med gäster, högtidsmat."
-    ),
-}
-_EN_DESCRIPTIONS = {
-    "breakfast": ("Eaten in the morning: porridge, eggs, pancakes, yoghurt bowls."),
-    "dinner": "A main course for lunch or dinner.",
-    "starter": ("A small plated dish served at the table before the main course."),
-    "dessert": "A sweet dish served after a meal: cake, pie, mousse, ice cream.",
-    "baking": "Baked from a dough or batter: bread, buns, cookies, cakes.",
-    "finger food": (
-        "Bites or small dishes put out to share, often with drinks: dips, "
-        "chips, nuts, olives, tapas, party or movie-night snacks."
-    ),
-    "snack": (
-        "A small everyday bite for one person between meals: a sandwich, "
-        "yoghurt, fruit, a smoothie. Not food put out to share."
-    ),
-    "soup": "A soup or stew eaten with a spoon.",
-    "salad": "A salad, as a meal or a side.",
-    "vegetarian": "Contains no meat, poultry or fish.",
-    "lunch box": "Keeps and reheats well: good to cook in bulk and take along.",
-    "weekend": "Takes longer or is a bit fancier: for weekends and guests.",
-}
-DEFAULT_CATEGORY_DESCRIPTIONS = _SV_DESCRIPTIONS | _EN_DESCRIPTIONS
-
-# Store sections in the order a typical Swedish grocery store is walked,
-# from the entrance (fruit and vegetables) to the tills. The shopping list
-# is sorted by them.
-SECTIONS: dict[str, str] = {
-    "fruit_veg": "fruit, vegetables, fresh herbs, potatoes",
-    "bread": "bread, crispbread, tortillas, bakery",
-    "meat": "fresh meat, poultry, mince",
-    "deli": "cold cuts, sausages, bacon, ham",
-    "fish": "fresh and smoked fish, seafood",
-    "dairy": "milk, cream, yoghurt, butter, eggs",
-    "cheese": "cheese",
-    "chilled": "other chilled food: fresh pasta, tofu, ready meals, dips",
-    "pantry": "pasta, rice, flour, canned food, stock, oil, vinegar, sauces",
-    "spices": "dried spices and herbs, salt, pepper",
-    "baking": "sugar, baking powder, yeast, chocolate for baking",
-    "breakfast": "cereal, muesli, oats, jam, honey, coffee, tea",
-    "snacks": "crisps, nuts, sweets, biscuits",
-    "drinks": "soft drinks, juice, water, beer",
-    "frozen": "frozen food, ice cream",
-    "household": "household, hygiene, non-food",
-    "other": "anything else",
-}
-DEFAULT_SECTION = "other"
-
-SHOPPING = "shopping"
 LISTS = (SHOPPING,)
+
+
 # Versions up to 0.16 kept a list of what's at home. Its items are saved
 # here when it's found, before the data is saved without it.
 PANTRY_BACKUP_KEY = f"{STORAGE_KEY}.pantry_backup"
-# Joins the recipe names shown under a shopping item.
-RECIPE_SEPARATOR = " · "
-
-
-def name_key(text: str) -> str:
-    """How an item's text is looked up in the product names (see names)."""
-    return " ".join(text.casefold().split())
-
-
-# Product name for ingredients that never need to be bought: water, salt,
-# pepper and optional ones ("till servering", "efter smak").
-ALWAYS_AVAILABLE = "-"
-
-
-# Query parameters that only track where a link was shared from.
-_TRACKING_PARAMS = frozenset(
-    {"fbclid", "gclid", "igshid", "si", "mc_cid", "mc_eid", "ref", "share"}
-)
-
-
-def url_key(url: str) -> str:
-    """A link without what doesn't change the page, to spot repeat imports.
-
-    Drops the scheme, "www.", a trailing slash, the fragment and tracking
-    parameters (TikTok links: every parameter).
-    """
-    parsed = urlparse(url.strip())
-    host = (parsed.hostname or "").lower().removeprefix("www.")
-    if host == "tiktok.com" or host.endswith(".tiktok.com"):
-        query = ""
-    else:
-        query = urlencode(
-            [
-                (k, v)
-                for k, v in parse_qsl(parsed.query, keep_blank_values=True)
-                if k.lower() not in _TRACKING_PARAMS
-                and not k.lower().startswith("utm_")
-            ]
-        )
-    return f"{host}{parsed.path.rstrip('/')}" + (f"?{query}" if query else "")
-
-
-def _new_uid() -> str:
-    return uuid4().hex
-
-
-def _from_dict[T](cls: type[T], data: dict[str, Any]) -> T:
-    """Build a dataclass from stored data, ignoring unknown keys."""
-    names = {f.name for f in fields(cls)}  # type: ignore[arg-type]
-    return cls(**{k: v for k, v in data.items() if k in names})
-
-
-@dataclass
-class Recipe:
-    """A stored recipe."""
-
-    title: str
-    ingredients: list[str] = field(default_factory=list)
-    steps: list[str] = field(default_factory=list)
-    servings: str | None = None
-    notes: str | None = None
-    source_url: str | None = None
-    # Remote image the recipe came with, and the local copy saved at import
-    # (a file name in the images folder). The local copy is preferred:
-    # remote links, e.g. TikTok's, can expire.
-    image_url: str | None = None
-    image: str | None = None
-    # When saving the image failed: don't try again before this time.
-    image_retry_after: str | None = None
-    categories: list[str] = field(default_factory=list)
-    # Total time from start to served, in minutes: from the source, or
-    # estimated by the AI. time_checked is set once it has been looked up,
-    # so recipes saved before times existed get one estimate, and a time
-    # the user cleared isn't estimated again.
-    total_minutes: int | None = None
-    time_checked: bool = False
-    uid: str = field(default_factory=_new_uid)
-    created: str = field(default_factory=lambda: dt_util.utcnow().isoformat())
-
-
-@dataclass
-class ShoppingItem:
-    """An item on the shopping list."""
-
-    summary: str
-    status: str = STATUS_NEEDS_ACTION
-    # Which recipe(s) the item is for: names shown under the item, and uids
-    # used to tell when everything for a recipe has been bought.
-    description: str | None = None
-    recipe_uids: list[str] = field(default_factory=list)
-    # Recipe uid -> its ingredients in this item, so adding the recipe again
-    # doesn't add them twice.
-    sources: dict[str, list[str]] = field(default_factory=dict)
-    uid: str = field(default_factory=_new_uid)
-
-
-@dataclass
-class WeekDinner:
-    """A dinner in the week's plan: a saved recipe, or a new idea."""
-
-    recipe_uid: str | None = None
-    # Only for ideas (no saved recipe): what to search for.
-    title: str | None = None
-    reason: str | None = None
-    # Kept when the plan is made again: pinned by the user, or added by
-    # them. rolled_over: kept from last week.
-    pinned: bool = False
-    added: bool = False
-    rolled_over: bool = False
-    cooked_at: str | None = None
-
-
-@dataclass
-class WeekPlan:
-    """Dinner suggestions for one week. Not a schedule: no days."""
-
-    week: str = ""
-    created: str | None = None
-    dinners: list[WeekDinner] = field(default_factory=list)
-    # Recipes the user removed this week; not suggested again until next.
-    removed: list[str] = field(default_factory=list)
-
-
-def _week_from_dict(data: dict[str, Any] | None) -> WeekPlan:
-    if not isinstance(data, dict):
-        return WeekPlan()
-    plan = _from_dict(WeekPlan, data)
-    plan.dinners = [
-        _from_dict(WeekDinner, d)
-        for d in data.get("dinners", [])
-        if isinstance(d, dict)
-    ]
-    return plan
-
-
-# Cooked recipes remembered, newest last.
-MAX_COOKED = 300
-
-
-def _shopping_item_from_dict(data: dict[str, Any]) -> ShoppingItem:
-    item = _from_dict(ShoppingItem, data)
-    # Version 0.3 and earlier stored a single recipe_uid.
-    if not item.recipe_uids and data.get("recipe_uid"):
-        item.recipe_uids = [data["recipe_uid"]]
-    return item
 
 
 async def _async_back_up_pantry(hass: HomeAssistant, data: dict[str, Any]) -> None:
@@ -368,7 +110,7 @@ class FoodPlanningStore:
             for k, v in (data.get("category_descriptions") or {}).items()
             if isinstance(k, str) and isinstance(v, str)
         }
-        store.recipes = [_from_dict(Recipe, r) for r in data.get("recipes", [])]
+        store.recipes = [from_dict(Recipe, r) for r in data.get("recipes", [])]
         store.names = {
             k: v
             for k, v in (data.get("names") or {}).items()
@@ -381,9 +123,9 @@ class FoodPlanningStore:
         }
         for list_name in LISTS:
             store.lists[list_name] = [
-                _shopping_item_from_dict(i) for i in data.get(list_name, [])
+                shopping_item_from_dict(i) for i in data.get(list_name, [])
             ]
-        store.week = _week_from_dict(data.get("week"))
+        store.week = week_from_dict(data.get("week"))
         store.cooked = [
             c
             for c in data.get("cooked") or []

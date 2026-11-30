@@ -14,13 +14,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import DOMAIN
 from .data import FoodPlanningConfigEntry
+from .domain.models import SHOPPING, STATUS_COMPLETED, STATUS_NEEDS_ACTION, ShoppingItem
 from .entity import FoodPlanningEntity
-from .store import (
-    SHOPPING,
-    STATUS_COMPLETED,
-    STATUS_NEEDS_ACTION,
-    ShoppingItem,
-)
 
 PARALLEL_UPDATES = 0
 

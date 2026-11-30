@@ -15,6 +15,8 @@ from homeassistant.core import (
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 
+from .actions.recipes import async_import_recipe, async_mark_cooked
+from .actions.shopping import async_add_recipe_to_shopping, async_shop_week
 from .const import (
     ATTR_ADD_TO_SHOPPING_LIST,
     ATTR_DURATION,
@@ -39,14 +41,8 @@ from .const import (
     SERVICE_RESUME_TIMER,
     SERVICE_START_TIMER,
 )
-from .data import (
-    FoodPlanningConfigEntry,
-    async_add_recipe_to_shopping,
-    async_import_recipe,
-    async_mark_cooked,
-    async_shop_week,
-)
-from .store import Recipe
+from .data import FoodPlanningConfigEntry
+from .domain.models import Recipe
 from .timers import Timer, TimerManager
 
 IMPORT_SCHEMA = vol.All(

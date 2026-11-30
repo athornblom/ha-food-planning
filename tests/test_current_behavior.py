@@ -4,10 +4,15 @@ from __future__ import annotations
 
 import asyncio
 
-from fp import ai_usage, extraction, products, store as store_module
-from fp.offers import matching, models
-from fp.store import Recipe, ShoppingItem
+from fp import store as store_module
+from fp.ai import answers, gateway, usage as ai_usage
+from fp.domain import links, models
+from fp.domain.models import Recipe, ShoppingItem
+from fp.offers import matching, models as offer_models
+from fp.sources import page
 import pytest
+
+from homeassistant.exceptions import HomeAssistantError
 
 
 def load():
@@ -50,7 +55,7 @@ def test_shopping_is_sorted_by_section(store):
     ],
 )
 def test_same_page_is_recognized(url):
-    assert store_module.url_key(url) == store_module.url_key("https://example.com/a")
+    assert links.url_key(url) == links.url_key("https://example.com/a")
 
 
 def test_renamed_category_keeps_its_recipes(store):
@@ -67,7 +72,7 @@ def test_product_names_are_parsed():
         "3 | sak | nowhere",
         "junk",
     ]
-    assert products.parse_named(lines) == {
+    assert answers.parse_named(lines) == {
         0: ("schalottenlök", "fruit_veg"),
         1: ("-", "spices"),
         2: ("sak", "other"),
@@ -75,8 +80,8 @@ def test_product_names_are_parsed():
 
 
 def test_recipe_is_found_in_structured_data():
-    page = '<script type="application/ld+json">{"@graph":[{"@type":"Recipe","name":"Soppa","image":"/a.jpg"}]}</script>'
-    source = extraction._parse_page(page, "https://example.com/x")
+    html = '<script type="application/ld+json">{"@graph":[{"@type":"Recipe","name":"Soppa","image":"/a.jpg"}]}</script>'
+    source = page._parse_page(html, "https://example.com/x")
     assert "Soppa" in source.text
     assert source.image_url == "https://example.com/a.jpg"
 
@@ -88,10 +93,10 @@ def test_offer_discount_is_only_what_the_flyer_states():
         "pricing": {"price": 40},
         "description": "SPARA 10:00",
     }
-    offer = models.parse_offer(raw, "s")
+    offer = offer_models.parse_offer(raw, "s")
     assert (offer.ordinary_price, offer.discount_percent) == (50, 20)
     raw["description"] = ""
-    assert models.parse_offer(raw, "s").discount_percent is None
+    assert offer_models.parse_offer(raw, "s").discount_percent is None
 
 
 @pytest.mark.parametrize(
@@ -109,7 +114,7 @@ def test_offer_matching(product, heading, expected):
 
 def test_ai_calls_are_counted(hass):
     async def call():
-        return await extraction.async_generate_data(
+        return await gateway.async_generate_data(
             hass, task_name="t", instructions="12345", structure={}, ai_task_entity=None
         )
 
@@ -117,7 +122,7 @@ def test_ai_calls_are_counted(hass):
     assert asyncio.run(call()) == {"a": 1}
     with pytest.raises(ValueError):
         asyncio.run(call())
-    with pytest.raises(extraction.HomeAssistantError):
+    with pytest.raises(HomeAssistantError):
         asyncio.run(call())
     assert ai_usage.get_usage(hass.data).as_dict() == {
         "t": {"calls": 3, "failures": 2, "prompt_chars": 15}
@@ -170,7 +175,7 @@ def test_staple_marked_before_it_had_a_name(store):
 def test_cooked_can_be_undone(store):
     recipe = Recipe("A")
     store.recipes = [recipe]
-    store.week.dinners = [store_module.WeekDinner(recipe.uid)]
+    store.week.dinners = [models.WeekDinner(recipe.uid)]
     store.mark_cooked(recipe)
     assert store.week.dinners[0].cooked_at
     assert store.unmark_cooked(recipe)
@@ -181,11 +186,11 @@ def test_cooked_can_be_undone(store):
 
 def test_only_chosen_dinners_roll_over(hass, store, planner):
     store.recipes = [Recipe("Pinned"), Recipe("Left over")]
-    store.week = store_module.WeekPlan(
+    store.week = models.WeekPlan(
         "2026-W47",
         dinners=[
-            store_module.WeekDinner(store.recipes[0].uid, pinned=True),
-            store_module.WeekDinner(store.recipes[1].uid, rolled_over=True),
+            models.WeekDinner(store.recipes[0].uid, pinned=True),
+            models.WeekDinner(store.recipes[1].uid, rolled_over=True),
         ],
     )
     plan = asyncio.run(planner.async_plan(count=1))

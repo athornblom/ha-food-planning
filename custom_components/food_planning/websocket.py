@@ -14,7 +14,9 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
-from .categorize import async_categorize_recipes
+from .actions.recipes import async_delete_recipe, async_mark_cooked
+from .actions.shopping import async_shop_week
+from .ai.categorize import async_categorize_recipes
 from .const import (
     CONF_ADMIN_ONLY,
     DEFAULT_ADMIN_ONLY,
@@ -23,22 +25,11 @@ from .const import (
     SIGNAL_RECIPES_UPDATED,
     SIGNAL_TIMERS_UPDATED,
 )
-from .data import (
-    FoodPlanningConfigEntry,
-    FoodPlanningData,
-    async_delete_recipe,
-    async_mark_cooked,
-    async_shop_week,
-)
-from .images import image_url
+from .data import FoodPlanningConfigEntry, FoodPlanningData
+from .domain.models import ALWAYS_AVAILABLE, SHOPPING, Recipe, name_key
 from .offer_lookup import OfferLookup, is_deal
-from .store import (
-    ALWAYS_AVAILABLE,
-    SHOPPING,
-    FoodPlanningStore,
-    Recipe,
-    name_key,
-)
+from .sources.images import image_url
+from .store import FoodPlanningStore
 
 # Offers shown per ingredient or item: the best and one alternative.
 OFFERS_PER_ITEM = 2

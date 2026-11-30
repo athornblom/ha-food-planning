@@ -14,6 +14,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
+from .ai.products import ProductNamer
 from .const import (
     CARD_FILENAME,
     CONF_LANGUAGE,
@@ -27,14 +28,17 @@ from .const import (
     STORAGE_VERSION,
 )
 from .data import FoodPlanningConfigEntry, FoodPlanningData
-from .images import async_delete_all_images, async_repair_images, ensure_images_dir
 from .offers import (
     async_remove_offers_storage,
     async_setup_offer_services,
     async_setup_offers,
 )
-from .products import ProductNamer
 from .services import async_setup_services
+from .sources.images import (
+    async_delete_all_images,
+    async_repair_images,
+    ensure_images_dir,
+)
 from .store import PANTRY_BACKUP_KEY, FoodPlanningStore
 from .timers import TimerManager
 from .websocket import async_setup_websocket

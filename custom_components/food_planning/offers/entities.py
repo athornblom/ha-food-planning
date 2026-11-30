@@ -17,8 +17,8 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util, slugify
 
 from ..const import DOMAIN
+from ..domain.models import ALWAYS_AVAILABLE, SHOPPING
 from ..offer_lookup import OfferHit, is_deal
-from ..store import ALWAYS_AVAILABLE, SHOPPING
 from .coordinator import OffersCoordinator
 
 if TYPE_CHECKING:

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
-from .const import DOMAIN
+from ..const import DOMAIN
 
 DATA_KEY = f"{DOMAIN}_ai_usage"
 

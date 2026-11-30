@@ -33,20 +33,20 @@ from .const import (
     DEFAULT_WEEKLY_TIME,
     WEEKDAYS,
 )
-from .domain.quantities import parse, total
-from .domain.words import same_product
-from .offer_lookup import OfferHit, is_deal
-from .store import (
+from .domain.models import (
     ALWAYS_AVAILABLE,
-    SECTIONS,
     SHOPPING,
-    FoodPlanningStore,
     Recipe,
     ShoppingItem,
     WeekDinner,
     WeekPlan,
     name_key,
 )
+from .domain.quantities import parse, total
+from .domain.sections import SECTIONS
+from .domain.words import same_product
+from .offer_lookup import OfferHit, is_deal
+from .store import FoodPlanningStore
 
 if TYPE_CHECKING:
     from .data import FoodPlanningConfigEntry

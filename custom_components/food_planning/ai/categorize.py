@@ -7,13 +7,14 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_AI_TASK_ENTITY
-from .extraction import CATEGORY_RULES, async_generate_data
-from .products import parse_names
-from .store import Recipe
+from ..const import CONF_AI_TASK_ENTITY
+from ..domain.models import Recipe
+from .answers import parse_names
+from .extract import CATEGORY_RULES
+from .gateway import async_generate_data
 
 if TYPE_CHECKING:
-    from .data import FoodPlanningConfigEntry
+    from ..data import FoodPlanningConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
