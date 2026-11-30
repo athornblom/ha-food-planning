@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import (
     HomeAssistant,
     ServiceCall,
@@ -41,7 +40,7 @@ from .const import (
     SERVICE_RESUME_TIMER,
     SERVICE_START_TIMER,
 )
-from .data import FoodPlanningConfigEntry
+from .data import FoodPlanningConfigEntry, loaded_entry
 from .domain.models import Recipe
 from .timers import Timer, TimerManager
 
@@ -85,12 +84,11 @@ EXTEND_TIMER_SCHEMA = vol.Schema(
 
 
 def _loaded_entry(hass: HomeAssistant) -> FoodPlanningConfigEntry:
-    for entry in hass.config_entries.async_entries(DOMAIN):
-        if entry.state is ConfigEntryState.LOADED:
-            return entry
-    raise ServiceValidationError(
-        translation_domain=DOMAIN, translation_key="not_loaded"
-    )
+    if (entry := loaded_entry(hass)) is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="not_loaded"
+        )
+    return entry
 
 
 def _recipe(entry: FoodPlanningConfigEntry, key: str) -> Recipe:

@@ -18,6 +18,7 @@ from .ai.products import ProductNamer
 from .const import (
     CARD_FILENAME,
     CONF_LANGUAGE,
+    CONF_OFFERS_STORES,
     DEFAULT_LANGUAGE,
     DOMAIN,
     FRONTEND_URL,
@@ -56,19 +57,21 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_setup_websocket(hass)
 
     images = await hass.async_add_executor_job(ensure_images_dir, hass)
+    # The version is in the path, so browsers fetch every file again after an
+    # update; the files import each other by relative path.
+    integration = await async_get_integration(hass, DOMAIN)
+    frontend_url = f"{FRONTEND_URL}/{integration.version}"
     await hass.http.async_register_static_paths(
         [
             StaticPathConfig(
-                FRONTEND_URL,
+                frontend_url,
                 str(Path(__file__).parent / "frontend"),
                 cache_headers=False,
             ),
             StaticPathConfig(IMAGES_URL, str(images), cache_headers=True),
         ]
     )
-    # Versioned URL so browsers fetch the card again after an update.
-    integration = await async_get_integration(hass, DOMAIN)
-    add_extra_js_url(hass, f"{FRONTEND_URL}/{CARD_FILENAME}?v={integration.version}")
+    add_extra_js_url(hass, f"{frontend_url}/{CARD_FILENAME}")
     return True
 
 
@@ -136,6 +139,17 @@ def _remove_old_entities(hass: HomeAssistant, entry: FoodPlanningConfigEntry) ->
             platform, DOMAIN, f"{entry.entry_id}_{key}"
         ):
             registry.async_remove(entity_id)
+    # Sensors of stores that aren't selected any more.
+    selected = entry.options.get(CONF_OFFERS_STORES) or []
+    for key in ("offers", "flyer_valid_until"):
+        prefix = f"{entry.entry_id}_{key}_"
+        for item in er.async_entries_for_config_entry(registry, entry.entry_id):
+            if (
+                item.unique_id.startswith(prefix)
+                and item.unique_id != f"{prefix}source"
+                and item.unique_id.removeprefix(prefix) not in selected
+            ):
+                registry.async_remove(item.entity_id)
 
 
 async def async_unload_entry(

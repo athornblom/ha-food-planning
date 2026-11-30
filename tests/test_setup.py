@@ -11,7 +11,10 @@ import socket
 import sys
 from unittest.mock import patch
 
+import aiohttp
 import pytest
+
+from homeassistant.helpers import entity_registry as er
 
 ROOT = Path(__file__).parent.parent
 FIXTURE = Path(__file__).parent / "fixtures/storage_v1.json"
@@ -54,7 +57,6 @@ class Client:
 @contextlib.asynccontextmanager
 async def running(config: Path):
     """Home Assistant with the integration set up, and a client."""
-    import aiohttp
 
     from homeassistant import bootstrap, loader
     from homeassistant.auth.const import GROUP_ID_ADMIN
@@ -107,6 +109,7 @@ async def running(config: Path):
             supports_response=SupportsResponse.ONLY,
         )
         hass.prompts, hass.answers = prompts, answers
+        hass.base = f"http://127.0.0.1:{port}"
         flow = await hass.config_entries.flow.async_init(
             "food_planning", context={"source": "user"}
         )
@@ -168,6 +171,16 @@ def test_set_up_use_reload_and_unload(tmp_path):
 
         data = await client.subscribe("food_planning/recipes/subscribe")
         assert [r["title"] for r in data["recipes"]] == ["Köttfärssås", "Kladdkaka"]
+
+        # The browser gets every file, under a path with the version.
+        version = json.loads(
+            (ROOT / "custom_components/food_planning/manifest.json").read_text()
+        )["version"]
+        for file in (ROOT / "custom_components/food_planning/frontend").glob("*.js"):
+            url = f"{hass.base}/food_planning/frontend/{version}/{file.name}"
+            async with aiohttp.ClientSession() as session, session.get(url) as resp:
+                assert resp.status == 200, url
+                assert "javascript" in resp.content_type
 
         await hass.services.async_call(
             "todo",
@@ -314,6 +327,15 @@ def test_ai_entity_can_be_cleared(tmp_path):
                 "weekly_new_ideas": True,
             },
         )
+        # A sensor left from a store that isn't selected any more.
+        registry = er.async_get(hass)
+        for key in ("offers_gone", "flyer_valid_until_gone"):
+            registry.async_get_or_create(
+                "sensor",
+                "food_planning",
+                f"{entry.entry_id}_{key}",
+                config_entry=entry,
+            )
         await hass.async_block_till_done()
         flow = await hass.config_entries.options.async_init(entry.entry_id)
         assert flow["type"] == "form", flow
@@ -332,6 +354,10 @@ def test_ai_entity_can_be_cleared(tmp_path):
         await hass.async_block_till_done()
         assert "ai_task_entity" not in entry.options
         assert entry.options["weekly_count"] == 4
+        for key in ("offers_gone", "flyer_valid_until_gone"):
+            assert not registry.async_get_entity_id(
+                "sensor", "food_planning", f"{entry.entry_id}_{key}"
+            )
         assert entry.state.value == "loaded"
 
     run(tmp_path, scenario)

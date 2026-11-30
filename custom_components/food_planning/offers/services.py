@@ -6,7 +6,6 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import (
     HomeAssistant,
     ServiceCall,
@@ -18,6 +17,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 
 from ..const import DOMAIN, SERVICE_GET_OFFERS, SERVICE_SEARCH_OFFERS
+from ..data import loaded_entry
 from .coordinator import OffersCoordinator, StoreInfo
 from .models import Offer
 
@@ -35,14 +35,13 @@ MAX_RESULTS = 100
 
 
 def _coordinator(hass: HomeAssistant) -> OffersCoordinator:
-    for entry in hass.config_entries.async_entries(DOMAIN):
-        if entry.state is ConfigEntryState.LOADED and isinstance(
-            offers := getattr(entry.runtime_data, "offers", None), OffersCoordinator
-        ):
-            return offers
-    raise ServiceValidationError(
-        translation_domain=DOMAIN, translation_key="offers_off"
-    )
+    entry = loaded_entry(hass)
+    offers = entry.runtime_data.offers if entry else None
+    if not isinstance(offers, OffersCoordinator):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="offers_off"
+        )
+    return offers
 
 
 def _find_stores(coordinator: OffersCoordinator, keys: list[str]) -> list[StoreInfo]:

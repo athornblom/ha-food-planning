@@ -25,7 +25,7 @@ from .const import (
     SIGNAL_RECIPES_UPDATED,
     SIGNAL_TIMERS_UPDATED,
 )
-from .data import FoodPlanningConfigEntry, FoodPlanningData
+from .data import FoodPlanningConfigEntry, FoodPlanningData, loaded_entry
 from .domain.models import ALWAYS_AVAILABLE, SHOPPING, Recipe, name_key
 from .offer_lookup import OfferLookup, is_deal
 from .sources.images import image_url
@@ -48,17 +48,6 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_subscribe_item_offers)
     websocket_api.async_register_command(hass, ws_week_shopping)
     websocket_api.async_register_command(hass, ws_set_staple)
-
-
-def _loaded_entry(hass: HomeAssistant) -> FoodPlanningConfigEntry | None:
-    return next(
-        (
-            entry
-            for entry in hass.config_entries.async_entries(DOMAIN)
-            if entry.state is ConfigEntryState.LOADED
-        ),
-        None,
-    )
 
 
 def _current_data(hass: HomeAssistant) -> FoodPlanningData | None:
@@ -190,7 +179,7 @@ async def ws_delete_recipe(
     msg: dict[str, Any],
 ) -> None:
     """Delete a recipe."""
-    entry = _loaded_entry(hass)
+    entry = loaded_entry(hass)
     if entry is None:
         connection.send_error(msg["id"], "not_loaded", "Food Planning is not loaded")
         return
@@ -229,7 +218,7 @@ async def ws_update_recipe(
     msg: dict[str, Any],
 ) -> None:
     """Save an edited recipe."""
-    entry = _loaded_entry(hass)
+    entry = loaded_entry(hass)
     if entry is None:
         connection.send_error(msg["id"], "not_loaded", "Food Planning is not loaded")
         return
@@ -262,7 +251,7 @@ async def ws_mark_cooked(
     msg: dict[str, Any],
 ) -> None:
     """Mark a recipe as cooked and tick it off the week, or undo that."""
-    entry = _loaded_entry(hass)
+    entry = loaded_entry(hass)
     if entry is None:
         connection.send_error(msg["id"], "not_loaded", "Food Planning is not loaded")
         return
@@ -333,7 +322,7 @@ async def ws_set_categories(
     msg: dict[str, Any],
 ) -> None:
     """Save the category list; optionally have the AI re-pick every recipe's."""
-    entry = _loaded_entry(hass)
+    entry = loaded_entry(hass)
     if entry is None:
         connection.send_error(msg["id"], "not_loaded", "Food Planning is not loaded")
         return
@@ -374,7 +363,7 @@ async def ws_update_week(
 
     "uid" is a recipe uid, or an idea's title for swap and remove.
     """
-    entry = _loaded_entry(hass)
+    entry = loaded_entry(hass)
     if entry is None:
         connection.send_error(msg["id"], "not_loaded", "Food Planning is not loaded")
         return
@@ -414,7 +403,7 @@ def ws_week_shopping(
     msg: dict[str, Any],
 ) -> None:
     """What the week's dinners need, for the "have this already?" check."""
-    if (entry := _loaded_entry(hass)) is None:
+    if (entry := loaded_entry(hass)) is None:
         connection.send_error(msg["id"], "not_loaded", "Food Planning is not loaded")
         return
     connection.send_result(
@@ -436,7 +425,7 @@ async def ws_set_staple(
     msg: dict[str, Any],
 ) -> None:
     """Remember (or forget) that the household always has a product."""
-    if (entry := _loaded_entry(hass)) is None:
+    if (entry := loaded_entry(hass)) is None:
         connection.send_error(msg["id"], "not_loaded", "Food Planning is not loaded")
         return
     store = entry.runtime_data.store

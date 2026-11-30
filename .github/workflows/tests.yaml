@@ -22,3 +22,4 @@ jobs:
       - run: python -m venv .venv && .venv/bin/pip install -r requirements-test.txt
       - run: .venv/bin/ruff check custom_components tests
       - run: .venv/bin/pytest
+      - run: node tests/frontend/cards.mjs

@@ -7,9 +7,11 @@ from dataclasses import dataclass, field
 import logging
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.core import HomeAssistant
 
 from .ai.products import ProductNamer
+from .const import DOMAIN
 from .offer_lookup import OfferLookup
 from .store import FoodPlanningStore
 from .timers import TimerManager
@@ -55,3 +57,11 @@ def async_add_hooked_entities(
             _LOGGER.exception(
                 "Could not add %s entities of an optional module", platform
             )
+
+
+def loaded_entry(hass: HomeAssistant) -> FoodPlanningConfigEntry | None:
+    """The config entry, when it's loaded."""
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.state is ConfigEntryState.LOADED:
+            return entry
+    return None

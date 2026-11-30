@@ -73,7 +73,7 @@ ATTR_TIMER: Final = "timer"
 
 # The recipe card, served by the integration and loaded on every dashboard.
 FRONTEND_URL: Final = f"/{DOMAIN}/frontend"
-CARD_FILENAME: Final = "food-planning-card.js"
+CARD_FILENAME: Final = "main.js"
 # Recipe images saved at import, under /config/food_planning/images.
 IMAGES_URL: Final = f"/{DOMAIN}/images"
 
