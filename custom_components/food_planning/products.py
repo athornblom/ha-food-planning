@@ -17,19 +17,19 @@ import re
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_call_later
 
 from .const import (
     CONF_AI_TASK_ENTITY,
     CONF_LANGUAGE,
+    CONF_MERGE_SHOPPING,
     CONF_SORT_SHOPPING,
     DEFAULT_LANGUAGE,
+    DEFAULT_MERGE_SHOPPING,
     DEFAULT_SORT_SHOPPING,
 )
 from .extraction import as_minutes, async_generate_data
 from .store import (
-    ALWAYS_AVAILABLE,
     DEFAULT_SECTION,
     SECTIONS,
     SHOPPING,
@@ -50,7 +50,9 @@ RETRY_SECONDS = 30.0
 MAX_RETRY_SECONDS = 900.0
 # Texts named per AI call, and known names shown to it for consistency.
 BATCH_SIZE = 150
-MAX_KNOWN_NAMES = 400
+MAX_KNOWN_NAMES = 200
+# A text the AI skips is asked about this many times until the next restart.
+MAX_ATTEMPTS = 3
 # Forget names of texts no longer used once the dictionary is this big.
 PRUNE_ABOVE = 3000
 
@@ -176,12 +178,12 @@ def unnamed_texts(store: FoodPlanningStore) -> list[str]:
     shopping = [i.summary for i in store.lists[SHOPPING]]
     for text in shopping:
         key = name_key(text)
-        if key and key not in store.sections:
+        if key and store.product_section(text) is None:
             texts.setdefault(key, text)
     candidates = [t for r in store.recipes for t in r.ingredients]
     for text in candidates + shopping:
         key = name_key(text)
-        if key and key not in store.names:
+        if key and store.product_name(text) is None:
             texts.setdefault(key, text)
     return list(texts.values())
 
@@ -191,21 +193,20 @@ async def async_name_items(
 ) -> int:
     """Ask the AI for product names and store them. Returns how many it named.
 
-    A text the AI skips is named after itself, so it isn't asked about
-    again and again (it then only matches the exact same text).
-    A text that already had a name keeps it and only gets its section.
+    Every answered batch is saved, so a later failure doesn't lose it.
+    A text the AI skips stays unnamed. A text that already had a name keeps it and only gets its section.
     """
     store = entry.runtime_data.store
     named = 0
     for start in range(0, len(texts), BATCH_SIZE):
         batch = texts[start : start + BATCH_SIZE]
-        known = sorted({n for n in store.names.values() if n != ALWAYS_AVAILABLE})
+        known = store.relevant_names(batch, MAX_KNOWN_NAMES)
         data = await async_generate_data(
             hass,
             task_name="Food Planning product names",
             instructions=NAME_INSTRUCTIONS.format(
                 language=entry.options.get(CONF_LANGUAGE, DEFAULT_LANGUAGE),
-                known=", ".join(known[:MAX_KNOWN_NAMES]) or "(none yet)",
+                known=", ".join(known) or "(none yet)",
                 sections=SECTION_LIST,
                 items="\n".join(f"{n}. {text}" for n, text in enumerate(batch, 1)),
             ),
@@ -215,11 +216,13 @@ async def async_name_items(
         answers = parse_named(data.get("names"))
         for index, text in enumerate(batch):
             key = name_key(text)
-            name, section = answers.get(index, (key, DEFAULT_SECTION))
-            if index in answers:
-                named += 1
+            if index not in answers:
+                continue
+            named += 1
+            name, section = answers[index]
             store.names.setdefault(key, name)
             store.sections[key] = section
+        await store.async_save()
     return named
 
 
@@ -251,6 +254,7 @@ async def async_estimate_times(
             if recipe.total_minutes is None and not recipe.time_checked:
                 recipe.total_minutes = as_minutes(answers.get(index))
             recipe.time_checked = True
+        await entry.runtime_data.store.async_save()
 
 
 class ProductNamer:
@@ -266,10 +270,15 @@ class ProductNamer:
         self._lock = asyncio.Lock()
         self._cancel_timer: CALLBACK_TYPE | None = None
         self._retry_delay = RETRY_SECONDS
+        self._retrying = False
+        self._attempts: dict[str, int] = {}
 
     @callback
     def async_schedule(self) -> None:
-        """Check again shortly."""
+        """Check again shortly. While the AI fails, only what's known is used."""
+        if self._retrying:
+            self._tidy_soon()
+            return
         self._schedule_in(DEBOUNCE_SECONDS)
 
     @callback
@@ -285,39 +294,63 @@ class ProductNamer:
             self._hass, self._async_run(), "food_planning product names"
         )
 
+    @callback
+    def _tidy_soon(self) -> None:
+        """Sort and merge with what's known, without cutting the wait short."""
+        self._entry.async_create_background_task(
+            self._hass, self._async_tidy(), "food_planning list"
+        )
+
+    async def _async_tidy(self) -> None:
+        store = self._entry.runtime_data.store
+        if self._tidy(store):
+            await store.async_save()
+
     async def _async_run(self) -> None:
+        self._retrying = False
         async with self._lock:
             store = self._entry.runtime_data.store
             # What is already known is sorted right away, before the AI is asked.
-            if self._sort(store):
-                await store.async_save()
-            texts = unnamed_texts(store)
+            await self._async_tidy()
+            texts = [
+                t
+                for t in unnamed_texts(store)
+                if self._attempts.get(name_key(t), 0) < MAX_ATTEMPTS
+            ]
             untimed = untimed_recipes(store)
             if not texts and not untimed:
                 return
             try:
-                named = 0
                 if texts:
-                    named = await async_name_items(self._hass, self._entry, texts)
+                    await async_name_items(self._hass, self._entry, texts)
+                    for text in texts:
+                        key = name_key(text)
+                        self._attempts[key] = self._attempts.get(key, 0) + 1
                 if untimed:
                     await async_estimate_times(self._hass, self._entry, untimed)
-            except HomeAssistantError as err:
+            except Exception as err:
                 _LOGGER.warning(
                     "Could not name ingredients, retrying in %d s: %s",
                     self._retry_delay,
                     err,
                 )
                 self._schedule_in(self._retry_delay)
+                self._retrying = True
                 self._retry_delay = min(self._retry_delay * 2, MAX_RETRY_SECONDS)
                 return
             self._retry_delay = RETRY_SECONDS
-            _LOGGER.debug("Named %d of %d new ingredients", named, len(texts))
             if len(store.names) > PRUNE_ABOVE:
                 store.prune_names()
-            self._sort(store)
-            # Saving notifies listeners, which schedules another check; every
-            # text has a name now, so it stays local and doesn't loop.
-            await store.async_save()
+            # Saving schedules another check, which finds nothing new to ask.
+            if self._tidy(store):
+                await store.async_save()
+
+    def _tidy(self, store: FoodPlanningStore) -> bool:
+        merged = (
+            self._entry.options.get(CONF_MERGE_SHOPPING, DEFAULT_MERGE_SHOPPING)
+            and store.merge_duplicates()
+        )
+        return bool(self._sort(store) or merged)
 
     def _sort(self, store: FoodPlanningStore) -> bool:
         if not self._entry.options.get(CONF_SORT_SHOPPING, DEFAULT_SORT_SHOPPING):

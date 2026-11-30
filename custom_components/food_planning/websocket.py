@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from typing import Any
 
 import voluptuous as vol
@@ -158,27 +159,28 @@ def ws_subscribe_recipes(
         connection.send_error(msg["id"], "not_loaded", "Food Planning is not set up")
         return
 
+    last: list[Any] = [None]
+
     @callback
     def send_recipes() -> None:
         if (data := _current_data(hass)) is None:
             return
         store = data.store
         lookup = data.offers
-        connection.send_message(
-            websocket_api.event_message(
-                msg["id"],
-                {
-                    "recipes": [_recipe_json(store, r, lookup) for r in store.recipes],
-                    "week": data.planner.as_json() if data.planner.enabled else None,
-                    "weekly_enabled": data.planner.enabled,
-                    "offers_enabled": lookup is not None,
-                    "categories": store.categories,
-                    "category_descriptions": {
-                        c: store.category_description(c) for c in store.categories
-                    },
-                },
-            )
-        )
+        payload = {
+            "recipes": [_recipe_json(store, r, lookup) for r in store.recipes],
+            "week": data.planner.as_json() if data.planner.enabled else None,
+            "weekly_enabled": data.planner.enabled,
+            "offers_enabled": lookup is not None,
+            "categories": store.categories,
+            "category_descriptions": {
+                c: store.category_description(c) for c in store.categories
+            },
+        }
+        # Most changes (a tick on the list) don't concern the recipes.
+        if payload != last[0]:
+            last[0] = copy.deepcopy(payload)
+            connection.send_message(websocket_api.event_message(msg["id"], payload))
 
     connection.subscriptions[msg["id"]] = async_dispatcher_connect(
         hass, SIGNAL_RECIPES_UPDATED, send_recipes
@@ -390,11 +392,7 @@ async def ws_update_week(
     action, key = msg["action"], msg.get("uid", "")
     result: dict[str, Any] = {}
     if action == "plan":
-        try:
-            await planner.async_plan()
-        except HomeAssistantError as err:
-            connection.send_error(msg["id"], "plan_failed", str(err))
-            return
+        await planner.async_plan()
         connection.send_result(msg["id"], {"added": planner.last_added})
         return
     if action == "shop":

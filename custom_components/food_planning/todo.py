@@ -45,7 +45,7 @@ def _item_not_found(uid: str) -> ServiceValidationError:
 class FoodList(FoodPlanningEntity, TodoListEntity):
     """A list of food items. Works with the to-do card and Assist.
 
-    Ticking an item means bought. New items are checked for duplicates by the AI.
+    Ticking an item means bought. The same thing added twice becomes one item.
     """
 
     _attr_supported_features = (
@@ -85,11 +85,10 @@ class FoodList(FoodPlanningEntity, TodoListEntity):
         ]
 
     async def async_create_todo_item(self, item: TodoItem) -> None:
-        """Add an item by hand or by voice, then merge any duplicate."""
+        """Add an item by hand or by voice. The namer merges and sorts it."""
         new = ShoppingItem(summary=item.summary or "", description=item.description)
         self._items.append(new)
         await self._data.store.async_save()
-        self._data.mergers[self._list_name].async_schedule([new.uid])
 
     async def async_update_todo_item(self, item: TodoItem) -> None:
         """Rename, tick off or describe an item."""

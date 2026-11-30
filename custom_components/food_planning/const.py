@@ -29,8 +29,6 @@ CONF_WEEKLY_TIME: Final = "weekly_time"
 DEFAULT_WEEKLY_TIME: Final = "07:00:00"
 CONF_WEEKLY_COUNT: Final = "weekly_count"
 DEFAULT_WEEKLY_COUNT: Final = 5
-CONF_WEEKLY_IDEAS: Final = "weekly_new_ideas"
-DEFAULT_WEEKLY_IDEAS: Final = False
 WEEKDAYS: Final = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 CONF_OFFERS: Final = "offers"

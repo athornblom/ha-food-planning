@@ -13,6 +13,8 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import STORAGE_KEY, STORAGE_VERSION
+from .domain.quantities import parse, total
+from .domain.words import product_words, same_product
 
 STATUS_NEEDS_ACTION = "needs_action"
 STATUS_COMPLETED = "completed"
@@ -70,7 +72,7 @@ _SV_DESCRIPTIONS = {
         "vaniljsås, pannacotta, glass, chokladmousse."
     ),
     "bakning": (
-        "Bakas av deg eller smet: bröd, kanelbullar, småkakor, mjuka kakor, " "tårtor."
+        "Bakas av deg eller smet: bröd, kanelbullar, småkakor, mjuka kakor, tårtor."
     ),
     "plockmat": (
         "Smårätter att ställa fram och dela, gärna till dryck, mingel eller "
@@ -83,11 +85,10 @@ _SV_DESCRIPTIONS = {
         "att ställa fram och dela."
     ),
     "soppa": (
-        "Soppa eller gryta som äts med sked: ärtsoppa, köttsoppa, "
-        "fisksoppa, linssoppa."
+        "Soppa eller gryta som äts med sked: ärtsoppa, köttsoppa, fisksoppa, linssoppa."
     ),
     "sallad": (
-        "Sallad som måltid eller tillbehör: kycklingsallad, pastasallad, " "coleslaw."
+        "Sallad som måltid eller tillbehör: kycklingsallad, pastasallad, coleslaw."
     ),
     "vegetariskt": "Innehåller inget kött, ingen fågel och ingen fisk.",
     "matlåda": (
@@ -240,6 +241,9 @@ class ShoppingItem:
     # used to tell when everything for a recipe has been bought.
     description: str | None = None
     recipe_uids: list[str] = field(default_factory=list)
+    # Recipe uid -> its ingredients in this item, so adding the recipe again
+    # doesn't add them twice.
+    sources: dict[str, list[str]] = field(default_factory=dict)
     uid: str = field(default_factory=_new_uid)
 
 
@@ -325,6 +329,9 @@ class FoodPlanningStore:
         # schalottenlökar" -> "schalottenlök". Filled by the AI once per new
         # text; what to buy is grouped by product name.
         self.names: dict[str, str] = {}
+        # The same without amounts, worked out when names has changed.
+        self._bare: dict[str, str] = {}
+        self._bare_for: tuple[int, int] | None = None
         # Item text (see name_key) -> store section (see SECTIONS).
         self.sections: dict[str, str] = {}
         self.lists: dict[str, list[ShoppingItem]] = {SHOPPING: []}
@@ -439,7 +446,32 @@ class FoodPlanningStore:
 
     def product_name(self, text: str) -> str | None:
         """The product name for an item's text, if known."""
-        return self.names.get(name_key(text))
+        if (name := self.names.get(name_key(text))) is not None:
+            return name
+        # "3 msk olivolja" is what "olivolja" or "2 msk olivolja" is.
+        return self._names_without_amount().get(name_key(parse(text).name))
+
+    def product_section(self, text: str) -> str | None:
+        """The store section of an item's text, if known."""
+        if (section := self.sections.get(name_key(text))) is not None:
+            return section
+        name = self.product_name(text)
+        if not name or name == ALWAYS_AVAILABLE:
+            return None
+        return next(
+            (
+                self.sections[k]
+                for k, n in self.names.items()
+                if n == name and k in self.sections
+            ),
+            None,
+        )
+
+    def _names_without_amount(self) -> dict[str, str]:
+        if self._bare_for != (id(self.names), len(self.names)):
+            self._bare = {name_key(parse(k).name): n for k, n in self.names.items()}
+            self._bare_for = (id(self.names), len(self.names))
+        return self._bare
 
     def carry_name(self, old_text: str, new_text: str) -> None:
         """Give a rewritten item (new amount, merged) its old product name."""
@@ -466,7 +498,7 @@ class FoodPlanningStore:
         open_items = [i for i in items if i.status != STATUS_COMPLETED]
         done = [i for i in items if i.status == STATUS_COMPLETED]
         open_items.sort(
-            key=lambda i: order.get(self.sections.get(name_key(i.summary), ""), unknown)
+            key=lambda i: order.get(self.product_section(i.summary) or "", unknown)
         )
         new = open_items + done
         if [i.uid for i in new] == [i.uid for i in items]:
@@ -708,39 +740,101 @@ class FoodPlanningStore:
         recipe: Recipe,
         *,
         ingredients: list[str] | None = None,
+        merge: bool = True,
     ) -> list[ShoppingItem]:
-        """Add a recipe's ingredients, skipping exact copies of open items.
+        """Add a recipe's ingredients. What's already on the list for the recipe
+        is skipped; the same product for something else is added up.
 
-        Near-duplicates ("2 msk olivolja" vs "15 ml olivolja") are merged
-        afterwards by the AI, see merge.py. Returns the items added.
-
-        Without a choice of ingredients, staples are left out.
+        Without a choice of ingredients, staples are left out. Returns the
+        items added or changed.
         """
-        added: list[ShoppingItem] = []
-        open_items: dict[str, ShoppingItem] = {
-            s.summary.casefold(): s for s in self.open_items(SHOPPING)
-        }
         if ingredients is not None:
             # A chosen subset; only the recipe's own ingredients count.
             own = set(recipe.ingredients)
             ingredients = [i for i in ingredients if i in own]
         else:
             ingredients = [i for i in recipe.ingredients if not self.is_staple(i)]
-        for ingredient in ingredients:
-            if existing := open_items.get(ingredient.casefold()):
-                if recipe.uid not in existing.recipe_uids:
-                    existing.recipe_uids.append(recipe.uid)
-                    existing.description = RECIPE_SEPARATOR.join(
-                        filter(None, [existing.description, recipe.title])
-                    )
+        have = [
+            name_key(text)
+            for item in self.open_items(SHOPPING)
+            for text in item.sources.get(recipe.uid, [])
+        ]
+        # Items from before sources existed only know which recipe they're for.
+        have += [
+            name_key(item.summary)
+            for item in self.open_items(SHOPPING)
+            if recipe.uid in item.recipe_uids and not item.sources
+        ]
+        changed: list[ShoppingItem] = []
+        for text in ingredients:
+            if name_key(text) in have:
+                have.remove(name_key(text))
                 continue
             item = ShoppingItem(
-                summary=ingredient, description=recipe.title, recipe_uids=[recipe.uid]
+                text,
+                description=recipe.title,
+                recipe_uids=[recipe.uid],
+                sources={recipe.uid: [text]},
             )
             self.shopping.append(item)
-            added.append(item)
-            open_items[ingredient.casefold()] = item
-        return added
+            result = (merge and self._merge_into_existing(item)) or item
+            if all(result is not c for c in changed):
+                changed.append(result)
+        return changed
+
+    # Merging
+
+    def _same_thing(self, a: ShoppingItem, b: ShoppingItem) -> bool:
+        name_a, name_b = self.product_name(a.summary), self.product_name(b.summary)
+        if name_a and name_b and name_a != name_b:
+            return False
+        return same_product(parse(a.summary).name, parse(b.summary).name)
+
+    def _merge_into_existing(self, item: ShoppingItem) -> ShoppingItem | None:
+        """Add an item to an earlier open one for the same thing, if any."""
+        for other in self.open_items(SHOPPING):
+            if other is item:
+                break  # into earlier ones, so their order and wording stay
+            if not self._same_thing(other, item):
+                continue
+            text = total([other.summary, item.summary])
+            self.carry_name(other.summary, text)
+            self.carry_name(item.summary, text)
+            other.summary = text
+            names = (other.description or "").split(RECIPE_SEPARATOR)
+            names += (item.description or "").split(RECIPE_SEPARATOR)
+            other.description = (
+                RECIPE_SEPARATOR.join(dict.fromkeys(n for n in names if n)) or None
+            )
+            other.recipe_uids = list(
+                dict.fromkeys(other.recipe_uids + item.recipe_uids)
+            )
+            for uid, texts in item.sources.items():
+                other.sources.setdefault(uid, []).extend(texts)
+            self.delete_items(SHOPPING, {item.uid})
+            return other
+        return None
+
+    def merge_duplicates(self) -> bool:
+        """Add up open items that are the same thing. True if any were."""
+        merged = False
+        for item in self.open_items(SHOPPING):
+            if any(i is item for i in self.shopping):
+                merged |= self._merge_into_existing(item) is not None
+        return merged
+
+    def relevant_names(self, texts: list[str], limit: int) -> list[str]:
+        """Product names to show the AI: those resembling the texts first."""
+        names = sorted({n for n in self.names.values() if n != ALWAYS_AVAILABLE})
+        text = " ".join(" ".join(product_words(t)) for t in texts)
+        words = text.split()
+
+        def resembles(name: str) -> bool:
+            return name in text or any(
+                word[:4] == part[:4] for word in words for part in name.split()
+            )
+
+        return sorted(names, key=lambda n: not resembles(n))[:limit]
 
     def recipe_open_items(self, recipe: Recipe) -> int:
         """How many open shopping items are for a recipe."""

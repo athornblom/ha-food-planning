@@ -16,7 +16,7 @@
         "data_description": {
           "ai_task_entity": "Leave empty to use the preferred AI task entity from Settings > System > General.",
           "language": "Imported recipes are written in this language, e.g. Swedish.",
-          "merge_shopping": "When items are added, the AI merges duplicates, e.g. \"2 msk olivolja\" and \"15 ml olivolja\" into \"3 msk olivolja\".",
+          "merge_shopping": "The same product is added up, e.g. \"2 msk olivolja\" and \"15 ml olivolja\" into \"3 msk olivolja\".",
           "sort_shopping": "Items are ordered the way a typical grocery store is walked, fruit and vegetables first and frozen food last. The section is worked out along with the product name, so it needs no extra AI calls. Turn off to order the list yourself.",
           "admin_only": "When on, only administrator users can edit or delete recipes. Everyone can still import, shop and cook."
         }
@@ -37,7 +37,7 @@
         "data_description": {
           "ai_task_entity": "Leave empty to use the preferred AI task entity from Settings > System > General.",
           "language": "Imported recipes are written in this language, e.g. Swedish.",
-          "merge_shopping": "When items are added, the AI merges duplicates, e.g. \"2 msk olivolja\" and \"15 ml olivolja\" into \"3 msk olivolja\".",
+          "merge_shopping": "The same product is added up, e.g. \"2 msk olivolja\" and \"15 ml olivolja\" into \"3 msk olivolja\".",
           "sort_shopping": "Items are ordered the way a typical grocery store is walked, fruit and vegetables first and frozen food last. The section is worked out along with the product name, so it needs no extra AI calls. Turn off to order the list yourself.",
           "categories": "One per line. The AI picks from these when importing. Removing one takes it off its recipes.",
           "admin_only": "When on, only administrator users can edit or delete recipes. Everyone can still import, shop and cook."
@@ -50,14 +50,12 @@
               "weekly_dinners": "Suggest dinners every week",
               "weekly_day": "Day",
               "weekly_time": "Time",
-              "weekly_count": "Number of dinners",
-              "weekly_new_ideas": "Allow one new recipe idea"
+              "weekly_count": "Number of dinners"
             },
             "data_description": {
               "weekly_dinners": "A few dinner ideas from your own recipes each week, in the recipe view.",
               "weekly_day": "When the new week's suggestions are made. Monday morning is when most stores' new flyers are out.",
-              "weekly_count": "How many dinners to suggest.",
-              "weekly_new_ideas": "The AI may suggest one dish that isn't among your recipes."
+              "weekly_count": "How many dinners to suggest."
             }
           },
           "offers_section": {

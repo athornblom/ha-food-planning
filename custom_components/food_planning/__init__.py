@@ -28,7 +28,6 @@ from .const import (
 )
 from .data import FoodPlanningConfigEntry, FoodPlanningData
 from .images import async_delete_all_images, async_repair_images, ensure_images_dir
-from .merge import ListMerger
 from .offers import (
     async_remove_offers_storage,
     async_setup_offer_services,
@@ -36,7 +35,7 @@ from .offers import (
 )
 from .products import ProductNamer
 from .services import async_setup_services
-from .store import LISTS, PANTRY_BACKUP_KEY, FoodPlanningStore
+from .store import PANTRY_BACKUP_KEY, FoodPlanningStore
 from .timers import TimerManager
 from .websocket import async_setup_websocket
 from .weekly import WeeklyPlanner
@@ -78,9 +77,6 @@ async def async_setup_entry(
     store = await FoodPlanningStore.async_create(
         hass, "sv" if language in ("swedish", "svenska", "sv") else "en"
     )
-    mergers = {name: ListMerger(hass, entry, name) for name in LISTS}
-    for merger in mergers.values():
-        entry.async_on_unload(merger.async_cancel)
     namer = ProductNamer(hass, entry)
     entry.async_on_unload(namer.async_cancel)
     timers = TimerManager(hass)
@@ -89,7 +85,7 @@ async def async_setup_entry(
     planner = WeeklyPlanner(hass, entry)
     entry.async_on_unload(planner.async_stop)
     entry.runtime_data = FoodPlanningData(
-        store=store, mergers=mergers, namer=namer, timers=timers, planner=planner
+        store=store, namer=namer, timers=timers, planner=planner
     )
     # Optional; never fails setup.
     await async_setup_offers(hass, entry)

@@ -14,15 +14,16 @@ from homeassistant.exceptions import HomeAssistantError
 from .const import (
     CONF_AI_TASK_ENTITY,
     CONF_LANGUAGE,
+    CONF_MERGE_SHOPPING,
     DEFAULT_LANGUAGE,
+    DEFAULT_MERGE_SHOPPING,
     DOMAIN,
 )
 from .extraction import RecipeSource, async_extract_recipe, async_fetch_source
 from .images import async_delete_image, async_save_image
-from .merge import ListMerger
 from .offer_lookup import OfferLookup
-from .products import ProductNamer
-from .store import SHOPPING, FoodPlanningStore, Recipe
+from .products import MAX_KNOWN_NAMES, ProductNamer, parse_named
+from .store import SECTIONS, FoodPlanningStore, Recipe, name_key
 from .timers import TimerManager
 from .weekly import EVENT_COOKED, WeeklyPlanner
 
@@ -36,8 +37,6 @@ class FoodPlanningData:
     """Everything the integration's entity, services and API share."""
 
     store: FoodPlanningStore
-    # By list: merges duplicates after additions.
-    mergers: dict[str, ListMerger]
     # Gives new ingredients and items a product name.
     namer: ProductNamer
     # Cooking timers.
@@ -86,7 +85,9 @@ async def async_import_recipe(
         source,
         language=entry.options.get(CONF_LANGUAGE, DEFAULT_LANGUAGE),
         ai_task_entity=entry.options.get(CONF_AI_TASK_ENTITY),
-        categories=entry.runtime_data.store.describe_categories(),
+        categories=store.describe_categories(),
+        known=store.relevant_names([source.text], MAX_KNOWN_NAMES),
+        sections=list(SECTIONS),
     )
     recipe = Recipe(
         title=extracted.title,
@@ -102,12 +103,38 @@ async def async_import_recipe(
     )
     recipe.image = await async_save_image(hass, recipe.uid, source.image_url)
 
+    # Someone may have imported the same link while the AI was working.
+    if existing := store.find_recipe_by_url(recipe.source_url):
+        await async_delete_image(hass, recipe.image)
+        return existing, False
+    _remember_products(store, recipe, extracted.products)
     data = entry.runtime_data
     data.store.add_recipe(recipe)
     if add_to_shopping_list:
         async_add_recipe_to_shopping(entry, recipe)
     await data.store.async_save()
     return recipe, True
+
+
+def merges(entry: FoodPlanningConfigEntry) -> bool:
+    """Whether the same product is added up on the shopping list."""
+    return bool(entry.options.get(CONF_MERGE_SHOPPING, DEFAULT_MERGE_SHOPPING))
+
+
+def _remember_products(
+    store: FoodPlanningStore, recipe: Recipe, lines: list[str]
+) -> None:
+    """Keep the import's product names. A mismatch is left for the namer."""
+    if len(lines) != len(recipe.ingredients):
+        return
+    numbered = [f"{n} | {line}" for n, line in enumerate(lines, 1)]
+    for index, (name, section) in parse_named(numbered).items():
+        # A line of just a name, or with a made-up section, isn't an answer.
+        if lines[index].rpartition("|")[2].strip(" \"'").casefold() not in SECTIONS:
+            continue
+        key = name_key(recipe.ingredients[index])
+        store.names.setdefault(key, name)
+        store.sections.setdefault(key, section)
 
 
 def async_add_recipe_to_shopping(
@@ -118,12 +145,12 @@ def async_add_recipe_to_shopping(
 ) -> int:
     """Add a recipe's ingredients, or a choice of them.
 
-    Schedules a duplicate merge. The caller saves the store. Returns the
-    number of items added.
+    The caller saves the store. Returns the number of items added or changed.
     """
     data = entry.runtime_data
-    added = data.store.add_recipe_to_shopping(recipe, ingredients=ingredients)
-    data.mergers[SHOPPING].async_schedule(item.uid for item in added)
+    added = data.store.add_recipe_to_shopping(
+        recipe, ingredients=ingredients, merge=merges(entry)
+    )
     return len(added)
 
 
@@ -137,8 +164,7 @@ async def async_shop_week(
     Returns the number of items added.
     """
     data = entry.runtime_data
-    added = data.planner.add_to_shopping(products)
-    data.mergers[SHOPPING].async_schedule(item.uid for item in added)
+    added = data.planner.add_to_shopping(products, merge=merges(entry))
     await data.store.async_save()
     return len(added)
 

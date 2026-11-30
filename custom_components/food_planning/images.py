@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 from datetime import timedelta
-import ipaddress
 import logging
 from pathlib import Path
 import shutil
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin
 
 from aiohttp import ClientError, ClientResponse
 
@@ -16,13 +15,12 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, IMAGES_URL
-from .extraction import FETCH_TIMEOUT, HEADERS
+from .net import FETCH_TIMEOUT, HEADERS, MAX_REDIRECTS, REDIRECTS, is_public_url
 from .store import FoodPlanningStore
 
 _LOGGER = logging.getLogger(__name__)
 
 MAX_IMAGE_BYTES = 5_000_000
-MAX_REDIRECTS = 3
 # A recipe whose image couldn't be saved is tried again at startup, at most
 # this often.
 REPAIR_RETRY = timedelta(days=7)
@@ -35,26 +33,6 @@ _EXTENSIONS = {
     "image/gif": "gif",
     "image/avif": "avif",
 }
-
-
-def is_public_url(url: str) -> bool:
-    """False for links into the local network.
-
-    Image links come from the recipe page, so a page could otherwise make
-    Home Assistant fetch something from the home network and publish it
-    under /food_planning/images.
-    """
-    parsed = urlparse(url)
-    if parsed.scheme not in ("http", "https") or not parsed.hostname:
-        return False
-    host = parsed.hostname.lower().rstrip(".")
-    try:
-        address = ipaddress.ip_address(host)
-    except ValueError:
-        return "." in host and not host.endswith(
-            (".local", ".lan", ".home", ".internal", ".localdomain", ".home.arpa")
-        )
-    return address.is_global
 
 
 def images_dir(hass: HomeAssistant) -> Path:
@@ -86,9 +64,7 @@ async def async_save_image(
             async with session.get(
                 url, headers=HEADERS, timeout=FETCH_TIMEOUT, allow_redirects=False
             ) as resp:
-                if resp.status in (301, 302, 303, 307, 308) and resp.headers.get(
-                    "Location"
-                ):
+                if resp.status in REDIRECTS and resp.headers.get("Location"):
                     url = urljoin(url, resp.headers["Location"])
                     continue
                 return await _async_read_image(hass, uid, url, resp)

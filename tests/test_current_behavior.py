@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
-from fp import ai_usage, extraction, merge, products, store as store_module
+from fp import ai_usage, extraction, products, store as store_module
 from fp.offers import matching, models
 from fp.store import Recipe, ShoppingItem
 import pytest
@@ -60,18 +60,6 @@ def test_renamed_category_keeps_its_recipes(store):
     assert recipe.categories == ["Huvudrätt"]
 
 
-def test_merge_leaves_items_changed_meanwhile(store):
-    store.lists["shopping"] = [
-        ShoppingItem("1 lök", uid="a"),
-        ShoppingItem("2 lök", uid="b"),
-    ]
-    snapshot = {"i1": ("a", "1 lök"), "i2": ("b", "2 lök")}
-    store.shopping[1].summary = "5 lök"
-    groups = merge.parse_groups(["i1, i2 | 3 lök"])
-    assert merge.apply_groups(store, "shopping", snapshot, groups) == 0
-    assert [i.summary for i in store.shopping] == ["1 lök", "5 lök"]
-
-
 def test_product_names_are_parsed():
     lines = [
         "1 | Schalottenlök | fruit_veg",
@@ -117,13 +105,6 @@ def test_offer_discount_is_only_what_the_flyer_states():
 )
 def test_offer_matching(product, heading, expected):
     assert bool(matching.match_products(heading, {product})) is expected
-
-
-def test_plan_falls_back_to_scores_when_ai_fails(hass, store, planner):
-    store.recipes = [Recipe(f"R{i}", ["x"]) for i in range(8)]
-    hass.services.answers = [extraction.HomeAssistantError("down")]
-    plan = asyncio.run(planner.async_plan())
-    assert len(plan.dinners) == 5
 
 
 def test_ai_calls_are_counted(hass):

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from html.parser import HTMLParser
 import json
 import logging
@@ -10,7 +10,7 @@ import re
 from typing import Any
 from urllib.parse import urljoin, urlparse
 
-from aiohttp import ClientError, ClientResponseError, ClientTimeout
+from aiohttp import ClientError, ClientResponse, ClientResponseError
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceNotFound
@@ -18,25 +18,16 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .ai_usage import get_usage
 from .const import DOMAIN
+from .net import FETCH_TIMEOUT, HEADERS, MAX_REDIRECTS, REDIRECTS, is_public_url
 
 _LOGGER = logging.getLogger(__name__)
 
-FETCH_TIMEOUT = ClientTimeout(total=20)
 # Upper bound on page text sent to the model. Pages with a recipe in
 # structured data stay far below this; it only trims very long article pages.
 MAX_CONTENT_CHARS = 60_000
 # Pages larger than this are cut off before parsing (a recipe page is far
 # smaller; this guards against a link to a huge file).
 MAX_PAGE_BYTES = 5_000_000
-# Identify honestly. Sites that block automated clients are respected, not
-# worked around; the user can paste the recipe text instead.
-HEADERS = {
-    "User-Agent": (
-        "HomeAssistant food_planning "
-        "(+https://github.com/athornblom/ha-food-planning)"
-    ),
-    "Accept-Language": "sv,en;q=0.8",
-}
 # Responses that mean the site refuses automated clients.
 _REFUSED_STATUSES = frozenset({401, 402, 403, 429, 451})
 TIKTOK_OEMBED_URL = "https://www.tiktok.com/oembed"
@@ -74,6 +65,13 @@ RECIPE_STRUCTURE: dict[str, Any] = {
         "required": True,
         "selector": {"text": {"multiple": True}},
     },
+    "products": {
+        "description": (
+            "One per ingredient, in the same order: '<product name> | <section>'."
+        ),
+        "required": False,
+        "selector": {"text": {"multiple": True}},
+    },
     "steps": {
         "description": "One instruction step per item, in order.",
         "required": True,
@@ -104,6 +102,12 @@ INSTRUCTIONS = """Extract the recipe from the content below.
 (dl, g, °C).
 - List each ingredient as its own item, amount first (for example \
 "2 dl grädde"). Do not include section headings as ingredients.
+- In products, write one line per ingredient, in the same order: its short \
+product name in {language} (lowercase, singular, no amount, preparation or \
+brand: "2 finhackade schalottenlökar" -> "schalottenlök") and the store \
+section it's found in, as "<product name> | <section>". Use "-" as the name \
+for water, salt, black pepper and optional ingredients. Use a known name \
+when it is the same product. Known names: {known}. Sections: {sections}.
 - Keep the steps faithful to the source; do not invent quantities or steps.
 - Set total_minutes to the total time from start to served, including waiting, rising and baking: the time the source states (e.g. totalTime), or else your estimate from the steps.
 - Pick the categories that fit the dish from this list only. \
@@ -144,10 +148,16 @@ class ExtractedRecipe:
     notes: str | None
     categories: list[str]
     total_minutes: int | None = None
+    # Product name and store section per ingredient; empty if not answered.
+    products: list[str] = field(default_factory=list)
 
 
 def as_minutes(value: Any) -> int | None:
     """A positive number of minutes (up to a week), or None."""
+    if isinstance(value, str) and (
+        match := re.match(r"\s*(\d+)\s*(?:min\w*)?\s*$", value)
+    ):
+        value = match.group(1)
     try:
         minutes = round(float(value))
     except (TypeError, ValueError, OverflowError):
@@ -217,6 +227,40 @@ class _PageParser(HTMLParser):
         return "\n".join(line for line in lines if line)
 
 
+# The parts of a schema.org Recipe worth sending to the AI: not reviews,
+# ratings, nutrition, videos and the like, which can be most of it.
+_RECIPE_KEYS = frozenset(
+    {
+        "name",
+        "description",
+        "recipeYield",
+        "yield",
+        "recipeIngredient",
+        "ingredients",
+        "recipeInstructions",
+        "totalTime",
+        "prepTime",
+        "cookTime",
+        "recipeCategory",
+        "recipeCuisine",
+        "keywords",
+    }
+)
+_NOISE_KEYS = frozenset({"@id", "image", "url", "video", "thumbnailUrl"})
+
+
+def _without_noise(node: Any) -> Any:
+    if isinstance(node, list):
+        return [_without_noise(child) for child in node]
+    if isinstance(node, dict):
+        return {k: _without_noise(v) for k, v in node.items() if k not in _NOISE_KEYS}
+    return node
+
+
+def _essential(recipe: dict[str, Any]) -> dict[str, Any]:
+    return _without_noise({k: v for k, v in recipe.items() if k in _RECIPE_KEYS})
+
+
 def _find_recipe_node(node: Any) -> dict[str, Any] | None:
     """Find a schema.org Recipe object in parsed JSON-LD."""
     if isinstance(node, list):
@@ -259,7 +303,7 @@ def _parse_page(html: str, url: str, base_url: str | None = None) -> RecipeSourc
             if isinstance(image, dict):
                 image = image.get("url")
             return RecipeSource(
-                text=json.dumps(recipe, ensure_ascii=False),
+                text=json.dumps(_essential(recipe), ensure_ascii=False),
                 url=url,
                 image_url=absolute(
                     image if isinstance(image, str) else parser.image_url
@@ -332,29 +376,45 @@ async def _async_fetch_tiktok_oembed(hass: HomeAssistant, url: str) -> RecipeSou
 async def _async_get_page(hass: HomeAssistant, url: str) -> tuple[str, str]:
     """Download a page. Returns the final URL after redirects and the HTML."""
     session = async_get_clientsession(hass)
+    reason = "too many redirects"
     try:
-        async with session.get(url, headers=HEADERS, timeout=FETCH_TIMEOUT) as resp:
-            if resp.status in _REFUSED_STATUSES:
-                _LOGGER.info("%s refused automated access (HTTP %s)", url, resp.status)
-                raise _error("site_refused", url=url)
-            resp.raise_for_status()
-            body = bytearray()
-            async for chunk in resp.content.iter_chunked(64 * 1024):
-                body.extend(chunk)
-                if len(body) >= MAX_PAGE_BYTES:
-                    _LOGGER.info("%s is larger than %d bytes; cut off", url, len(body))
-                    break
-            encoding = resp.get_encoding() if resp.charset else "utf-8"
-            try:
-                return str(resp.url), body.decode(encoding, errors="replace")
-            except LookupError:
-                return str(resp.url), body.decode("utf-8", errors="replace")
+        # Follow redirects by hand, so each hop is checked to be public.
+        for _hop in range(MAX_REDIRECTS + 1):
+            if not is_public_url(url):
+                reason = "not a public address"
+                break
+            async with session.get(
+                url, headers=HEADERS, timeout=FETCH_TIMEOUT, allow_redirects=False
+            ) as resp:
+                if resp.status in REDIRECTS and resp.headers.get("Location"):
+                    url = urljoin(url, resp.headers["Location"])
+                    continue
+                return await _async_read_page(resp)
     except ClientResponseError as err:
         reason = f"HTTP {err.status}"
     except (ClientError, TimeoutError) as err:
         reason = type(err).__name__
     _LOGGER.warning("Could not fetch %s: %s", url, reason)
     raise _error("fetch_failed", url=url, reason=reason)
+
+
+async def _async_read_page(resp: ClientResponse) -> tuple[str, str]:
+    url = str(resp.url)
+    if resp.status in _REFUSED_STATUSES:
+        _LOGGER.info("%s refused automated access (HTTP %s)", url, resp.status)
+        raise _error("site_refused", url=url)
+    resp.raise_for_status()
+    body = bytearray()
+    async for chunk in resp.content.iter_chunked(64 * 1024):
+        body.extend(chunk)
+        if len(body) >= MAX_PAGE_BYTES:
+            _LOGGER.info("%s is larger than %d bytes; cut off", url, len(body))
+            break
+    encoding = resp.get_encoding() if resp.charset else "utf-8"
+    try:
+        return url, body.decode(encoding, errors="replace")
+    except LookupError:
+        return url, body.decode("utf-8", errors="replace")
 
 
 async def async_fetch_source(hass: HomeAssistant, url: str) -> RecipeSource:
@@ -431,6 +491,8 @@ async def async_extract_recipe(
     language: str,
     ai_task_entity: str | None,
     categories: str | None = None,
+    known: list[str] | None = None,
+    sections: list[str] | None = None,
 ) -> ExtractedRecipe:
     """Ask the configured AI task entity to turn source text into a recipe."""
     content = source.text
@@ -450,6 +512,8 @@ async def async_extract_recipe(
             language=language,
             categories=categories or "(none)",
             category_rules=CATEGORY_RULES,
+            known=", ".join(known or []) or "(none yet)",
+            sections=", ".join(sections or []),
             source=source.url or "text pasted by the user",
             content=content,
         ),
@@ -472,4 +536,5 @@ async def async_extract_recipe(
         notes=_as_optional_text(data.get("notes")),
         categories=_as_text_list(data.get("categories")),
         total_minutes=as_minutes(data.get("total_minutes")),
+        products=_as_text_list(data.get("products")),
     )
