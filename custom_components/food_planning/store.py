@@ -145,10 +145,11 @@ SECTIONS: dict[str, str] = {
 }
 DEFAULT_SECTION = "other"
 
-# The two item lists: what to buy, and what's at home.
 SHOPPING = "shopping"
-PANTRY = "pantry"
-LISTS = (SHOPPING, PANTRY)
+LISTS = (SHOPPING,)
+# Versions up to 0.16 kept a list of what's at home. Its items are saved
+# here when it's found, before the data is saved without it.
+PANTRY_BACKUP_KEY = f"{STORAGE_KEY}.pantry_backup"
 # Joins the recipe names shown under a shopping item.
 RECIPE_SEPARATOR = " · "
 
@@ -158,7 +159,7 @@ def name_key(text: str) -> str:
     return " ".join(text.casefold().split())
 
 
-# Product name for ingredients that never need to be at home: water, salt,
+# Product name for ingredients that never need to be bought: water, salt,
 # pepper and optional ones ("till servering", "efter smak").
 ALWAYS_AVAILABLE = "-"
 
@@ -218,9 +219,6 @@ class Recipe:
     image: str | None = None
     # When saving the image failed: don't try again before this time.
     image_retry_after: str | None = None
-    # Set when the ingredients are added to the shopping list, cleared when
-    # the recipe is marked as cooked. Drives "ready to cook".
-    on_shopping_list: bool = False
     categories: list[str] = field(default_factory=list)
     # Total time from start to served, in minutes: from the source, or
     # estimated by the AI. time_checked is set once it has been looked up,
@@ -228,10 +226,6 @@ class Recipe:
     # the user cleared isn't estimated again.
     total_minutes: int | None = None
     time_checked: bool = False
-    # Indexes of ingredients not at home, worked out from the product names
-    # after the pantry or the recipe changed; None until checked. See
-    # pantry_match.py.
-    missing: list[int] | None = None
     uid: str = field(default_factory=_new_uid)
     created: str = field(default_factory=lambda: dt_util.utcnow().isoformat())
 
@@ -258,7 +252,7 @@ class WeekDinner:
     title: str | None = None
     reason: str | None = None
     # Kept when the plan is made again: pinned by the user, or added by
-    # them. rolled_over: left from last week, its ingredients are home.
+    # them. rolled_over: kept from last week.
     pinned: bool = False
     added: bool = False
     rolled_over: bool = False
@@ -300,8 +294,22 @@ def _shopping_item_from_dict(data: dict[str, Any]) -> ShoppingItem:
     return item
 
 
+async def _async_back_up_pantry(hass: HomeAssistant, data: dict[str, Any]) -> None:
+    """Save the old At home items. Raises if that fails, so they aren't lost."""
+    if not (items := data.get("pantry")):
+        return
+    backup: Store[dict[str, Any]] = Store(
+        hass, STORAGE_VERSION, PANTRY_BACKUP_KEY, private=True
+    )
+    snapshots = (await backup.async_load() or {}).get("snapshots", [])
+    if any(s["items"] == items for s in snapshots):
+        return
+    snapshots.append({"saved_at": dt_util.utcnow().isoformat(), "items": items})
+    await backup.async_save({"snapshots": snapshots})
+
+
 class FoodPlanningStore:
-    """Holds recipes, the shopping list and the pantry; persists to .storage."""
+    """Holds recipes and the shopping list; persists to .storage."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         """Initialize the store."""
@@ -315,11 +323,13 @@ class FoodPlanningStore:
         self.category_descriptions: dict[str, str] = {}
         # Item text (see name_key) -> product name, e.g. "2 finhackade
         # schalottenlökar" -> "schalottenlök". Filled by the AI once per new
-        # text; recipes are matched against At home by product name.
+        # text; what to buy is grouped by product name.
         self.names: dict[str, str] = {}
         # Item text (see name_key) -> store section (see SECTIONS).
         self.sections: dict[str, str] = {}
-        self.lists: dict[str, list[ShoppingItem]] = {SHOPPING: [], PANTRY: []}
+        self.lists: dict[str, list[ShoppingItem]] = {SHOPPING: []}
+        # Products the household always has: not bought unless asked for.
+        self.staples: list[str] = []
         # "sv" or "en": the defaults and the texts the app writes itself.
         self.language = "sv"
         self.week = WeekPlan()
@@ -332,11 +342,6 @@ class FoodPlanningStore:
         """The shopping list."""
         return self.lists[SHOPPING]
 
-    @property
-    def pantry(self) -> list[ShoppingItem]:
-        """What's at home."""
-        return self.lists[PANTRY]
-
     @classmethod
     async def async_create(
         cls, hass: HomeAssistant, default_language: str = "sv"
@@ -345,6 +350,8 @@ class FoodPlanningStore:
         store = cls(hass)
         store.language = default_language
         data = await store._store.async_load() or {}
+        await _async_back_up_pantry(hass, data)
+        store.staples = [s for s in data.get("staples") or [] if isinstance(s, str)]
         store.categories = list(
             data.get("categories")
             or DEFAULT_CATEGORIES.get(default_language, DEFAULT_CATEGORIES["sv"])
@@ -385,24 +392,11 @@ class FoodPlanningStore:
         after duplicates from several recipes were merged into them.
         """
         by_title = {r.title: r for r in self.recipes}
-        # 0.5–0.8 moved items home with their recipe names; At home is now
-        # just what's in the house.
-        for item in self.pantry:
-            item.recipe_uids = []
-            names = [
-                n.strip() for n in (item.description or "").split(RECIPE_SEPARATOR)
-            ]
-            if item.description and all(n in by_title for n in names):
-                item.description = None
         for item in self.shopping:
             for name in (item.description or "").split(RECIPE_SEPARATOR):
                 recipe = by_title.get(name.strip())
                 if recipe and recipe.uid not in item.recipe_uids:
                     item.recipe_uids.append(recipe.uid)
-        linked = {uid for item in self.shopping for uid in item.recipe_uids}
-        for recipe in self.recipes:
-            if recipe.uid in linked:
-                recipe.on_shopping_list = True
 
     async def async_save(self) -> None:
         """Persist all data and notify listeners."""
@@ -415,6 +409,7 @@ class FoodPlanningStore:
                 "sections": self.sections,
                 "week": asdict(self.week),
                 "cooked": self.cooked,
+                "staples": self.staples,
                 **{
                     name: [asdict(i) for i in items]
                     for name, items in self.lists.items()
@@ -512,9 +507,6 @@ class FoodPlanningStore:
         if recipe is None:
             return None
         old_title = recipe.title
-        if "ingredients" in changes and changes["ingredients"] != recipe.ingredients:
-            # The indexes no longer fit; re-checked right after saving.
-            recipe.missing = None
         for key in (
             "title",
             "servings",
@@ -532,7 +524,7 @@ class FoodPlanningStore:
             recipe.categories = self.normalize_categories(changes["categories"])
         if recipe.title != old_title:
             # Keep the recipe names under list items in step.
-            for item in self.shopping + self.pantry:
+            for item in self.shopping:
                 if recipe.uid in item.recipe_uids and item.description:
                     item.description = RECIPE_SEPARATOR.join(
                         recipe.title if name == old_title else name
@@ -635,7 +627,6 @@ class FoodPlanningStore:
     def mark_cooked(self, recipe: Recipe) -> None:
         """Remember that a recipe was cooked; tick it off the week's plan."""
         now = dt_util.utcnow().isoformat()
-        recipe.on_shopping_list = False
         self.cooked.append({"uid": recipe.uid, "at": now})
         del self.cooked[:-MAX_COOKED]
         for dinner in self.week.dinners:
@@ -643,11 +634,43 @@ class FoodPlanningStore:
                 dinner.cooked_at = now
                 break
 
+    def unmark_cooked(self, recipe: Recipe) -> bool:
+        """Undo the last time a recipe was marked as cooked."""
+        last = next((c for c in reversed(self.cooked) if c["uid"] == recipe.uid), None)
+        if last is None:
+            return False
+        self.cooked.remove(last)
+        for dinner in self.week.dinners:
+            if dinner.recipe_uid == recipe.uid and dinner.cooked_at == last["at"]:
+                dinner.cooked_at = None
+        return True
+
     def last_cooked(self, uid: str) -> str | None:
         """When a recipe was last cooked (ISO time), if ever."""
         return next((c["at"] for c in reversed(self.cooked) if c["uid"] == uid), None)
 
-    # Shopping list and pantry
+    # Shopping list
+
+    def product_key(self, text: str) -> str:
+        """The product name of an item's text, or the text if it has none yet."""
+        return self.product_name(text) or name_key(text)
+
+    def is_staple(self, text: str) -> bool:
+        """Something the household always has, or that needn't be bought."""
+        key = self.product_key(text)
+        # Also by text: it may have been marked before it got its name.
+        return (
+            key == ALWAYS_AVAILABLE
+            or key in self.staples
+            or name_key(text) in self.staples
+        )
+
+    def set_staple(self, product: str, staple: bool) -> None:
+        """Remember (or forget) that the household always has a product."""
+        if not staple:
+            self.staples = [s for s in self.staples if s != product]
+        elif product and product != ALWAYS_AVAILABLE and product not in self.staples:
+            self.staples.append(product)
 
     def get_item(self, list_name: str, uid: str) -> ShoppingItem | None:
         """Return the item with this uid from a list."""
@@ -684,15 +707,15 @@ class FoodPlanningStore:
         self,
         recipe: Recipe,
         *,
-        only_missing: bool = False,
         ingredients: list[str] | None = None,
     ) -> list[ShoppingItem]:
         """Add a recipe's ingredients, skipping exact copies of open items.
 
         Near-duplicates ("2 msk olivolja" vs "15 ml olivolja") are merged
         afterwards by the AI, see merge.py. Returns the items added.
+
+        Without a choice of ingredients, staples are left out.
         """
-        recipe.on_shopping_list = True
         added: list[ShoppingItem] = []
         open_items: dict[str, ShoppingItem] = {
             s.summary.casefold(): s for s in self.open_items(SHOPPING)
@@ -701,14 +724,8 @@ class FoodPlanningStore:
             # A chosen subset; only the recipe's own ingredients count.
             own = set(recipe.ingredients)
             ingredients = [i for i in ingredients if i in own]
-        elif only_missing and recipe.missing is not None:
-            ingredients = [
-                recipe.ingredients[i]
-                for i in recipe.missing
-                if i < len(recipe.ingredients)
-            ]
         else:
-            ingredients = recipe.ingredients
+            ingredients = [i for i in recipe.ingredients if not self.is_staple(i)]
         for ingredient in ingredients:
             if existing := open_items.get(ingredient.casefold()):
                 if recipe.uid not in existing.recipe_uids:
@@ -725,29 +742,6 @@ class FoodPlanningStore:
             open_items[ingredient.casefold()] = item
         return added
 
-    def recipe_shopping_status(self, recipe: Recipe) -> tuple[int, int]:
-        """Return (open, bought) shopping items for a recipe."""
-        open_count = bought = 0
-        for item in self.shopping:
-            if recipe.uid not in item.recipe_uids:
-                continue
-            if item.status == STATUS_NEEDS_ACTION:
-                open_count += 1
-            else:
-                bought += 1
-        return open_count, bought
-
-    def move_bought_to_pantry(self) -> list[ShoppingItem]:
-        """Move ticked-off shopping items to the pantry. Returns the moved items.
-
-        At home is just what's in the house, so the items drop the recipe
-        names and links they had on the shopping list.
-        """
-        bought = [i for i in self.shopping if i.status == STATUS_COMPLETED]
-        self.delete_items(SHOPPING, {i.uid for i in bought})
-        for item in bought:
-            item.status = STATUS_NEEDS_ACTION
-            item.description = None
-            item.recipe_uids = []
-        self.pantry.extend(bought)
-        return bought
+    def recipe_open_items(self, recipe: Recipe) -> int:
+        """How many open shopping items are for a recipe."""
+        return sum(recipe.uid in i.recipe_uids for i in self.open_items(SHOPPING))

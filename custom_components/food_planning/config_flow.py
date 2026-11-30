@@ -43,7 +43,6 @@ from .const import (
     CONF_OFFERS_RADIUS,
     CONF_OFFERS_STORES,
     CONF_SORT_SHOPPING,
-    CONF_UPDATE_PANTRY,
     CONF_WEEKLY,
     CONF_WEEKLY_COUNT,
     CONF_WEEKLY_DAY,
@@ -56,7 +55,6 @@ from .const import (
     DEFAULT_OFFERS_MIN_DISCOUNT,
     DEFAULT_OFFERS_RADIUS,
     DEFAULT_SORT_SHOPPING,
-    DEFAULT_UPDATE_PANTRY,
     DEFAULT_WEEKLY,
     DEFAULT_WEEKLY_COUNT,
     DEFAULT_WEEKLY_DAY,
@@ -96,9 +94,6 @@ OPTIONS_SCHEMA = vol.Schema(
         ): BooleanSelector(),
         vol.Required(
             CONF_SORT_SHOPPING, default=DEFAULT_SORT_SHOPPING
-        ): BooleanSelector(),
-        vol.Required(
-            CONF_UPDATE_PANTRY, default=DEFAULT_UPDATE_PANTRY
         ): BooleanSelector(),
         vol.Required(CONF_ADMIN_ONLY, default=DEFAULT_ADMIN_ONLY): BooleanSelector(),
     }

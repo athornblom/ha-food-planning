@@ -1,4 +1,4 @@
-"""Merge duplicate items on the shopping list and pantry with the AI task.
+"""Merge duplicate items on the shopping list with the AI task.
 
 After items are added, the open items are sent to the AI, which answers with
 groups of duplicates and a merged text for each group. Only groups of two or
@@ -28,7 +28,6 @@ from .const import (
 )
 from .extraction import async_generate_data
 from .store import (
-    PANTRY,
     RECIPE_SEPARATOR,
     SHOPPING,
     STATUS_NEEDS_ACTION,
@@ -192,7 +191,6 @@ async def async_merge_list(
 
 LIST_KINDS = {
     SHOPPING: "a shopping list",
-    PANTRY: "a list of food the household has at home",
 }
 
 

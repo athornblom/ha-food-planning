@@ -23,7 +23,6 @@ from .timers import STATUS_FINISHED, STATUS_RUNNING
 from .weekly import QUICK_MINUTES
 
 PARALLEL_UPDATES = 0
-MAX_TITLES = 20
 MAX_ITEMS = 30
 
 
@@ -36,7 +35,6 @@ async def async_setup_entry(
     entities: list[SensorEntity] = [
         NextTimerSensor(entry),
         RecipesSensor(entry),
-        ReadyRecipesSensor(entry),
         LastCookedSensor(entry),
     ]
     if entry.runtime_data.planner.enabled:
@@ -120,32 +118,6 @@ class RecipesSensor(FoodPlanningEntity, SensorEntity):
         }
 
 
-class ReadyRecipesSensor(FoodPlanningEntity, SensorEntity):
-    """Recipes that can be cooked with what's at home."""
-
-    _attr_native_unit_of_measurement = "st"
-
-    def __init__(self, entry: FoodPlanningConfigEntry) -> None:
-        """Initialize the sensor."""
-        super().__init__(entry, "sensor", "ready_recipes")
-
-    @property
-    def native_value(self) -> int:
-        """Return how many recipes have everything at home."""
-        return sum(r.missing == [] for r in self._data.store.recipes)
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        """Return their titles, and those missing one or two things."""
-        recipes = self._data.store.recipes
-        return {
-            "recipes": [r.title for r in recipes if r.missing == []][:MAX_TITLES],
-            "almost_ready": [
-                r.title for r in recipes if r.missing and len(r.missing) <= 2
-            ][:MAX_TITLES],
-        }
-
-
 class LastCookedSensor(FoodPlanningEntity, SensorEntity):
     """When a recipe was last marked as cooked, and which."""
 
@@ -215,8 +187,6 @@ class WeeklyDinnersSensor(FoodPlanningEntity, SensorEntity):
                     "added_by_you": d["added"],
                     "rolled_over": d["rolled_over"],
                     "idea": d["idea"],
-                    "ready": d.get("missing") == [],
-                    "missing": len(d.get("missing") or []),
                     "on_offer": len(d.get("deals") or []),
                 }
                 for d in plan["dinners"]
@@ -263,22 +233,18 @@ class DinnerTonightSensor(FoodPlanningEntity, SensorEntity):
         recipe = self._data.planner.tonight()
         if recipe is None:
             return {}
-        missing = recipe.missing
         return {
             "uid": recipe.uid,
             "total_minutes": recipe.total_minutes,
-            "ready": missing == [],
-            "missing": None
-            if missing is None
-            else [
-                recipe.ingredients[i] for i in missing if i < len(recipe.ingredients)
-            ],
             "left_this_week": len(self._data.planner.open_dinners()),
         }
 
 
 class WeekToBuySensor(FoodPlanningEntity, SensorEntity):
-    """Ingredients still to buy for the week's dinners, not on the list yet."""
+    """Ingredients still to buy for the week's dinners, not on the list yet.
+
+    Staples the household always has don't count.
+    """
 
     _attr_native_unit_of_measurement = "st"
 

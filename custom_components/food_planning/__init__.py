@@ -10,6 +10,7 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
@@ -23,6 +24,7 @@ from .const import (
     REMOVED_ENTITIES,
     SIGNAL_RECIPES_UPDATED,
     SIGNAL_TIMERS_UPDATED,
+    STORAGE_VERSION,
 )
 from .data import FoodPlanningConfigEntry, FoodPlanningData
 from .images import async_delete_all_images, async_repair_images, ensure_images_dir
@@ -32,9 +34,9 @@ from .offers import (
     async_setup_offer_services,
     async_setup_offers,
 )
-from .pantry_match import PantryMatcher
+from .products import ProductNamer
 from .services import async_setup_services
-from .store import LISTS, FoodPlanningStore
+from .store import LISTS, PANTRY_BACKUP_KEY, FoodPlanningStore
 from .timers import TimerManager
 from .websocket import async_setup_websocket
 from .weekly import WeeklyPlanner
@@ -79,23 +81,23 @@ async def async_setup_entry(
     mergers = {name: ListMerger(hass, entry, name) for name in LISTS}
     for merger in mergers.values():
         entry.async_on_unload(merger.async_cancel)
-    matcher = PantryMatcher(hass, entry)
-    entry.async_on_unload(matcher.async_cancel)
+    namer = ProductNamer(hass, entry)
+    entry.async_on_unload(namer.async_cancel)
     timers = TimerManager(hass)
     await timers.async_load()
     entry.async_on_unload(timers.async_stop)
     planner = WeeklyPlanner(hass, entry)
     entry.async_on_unload(planner.async_stop)
     entry.runtime_data = FoodPlanningData(
-        store=store, mergers=mergers, matcher=matcher, timers=timers, planner=planner
+        store=store, mergers=mergers, namer=namer, timers=timers, planner=planner
     )
     # Optional; never fails setup.
     await async_setup_offers(hass, entry)
     # The schedule, stores and offers come from the options.
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
-    # Re-check missing ingredients whenever the pantry or recipes change.
-    entry.async_on_unload(store.async_add_listener(matcher.async_schedule))
-    matcher.async_schedule()
+    # Name new ingredients and items whenever the data changes.
+    entry.async_on_unload(store.async_add_listener(namer.async_schedule))
+    namer.async_schedule()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     # After the entities, so timers that ended during a restart fire events.
     timers.async_start()
@@ -148,6 +150,7 @@ async def async_remove_entry(
 ) -> None:
     """Delete recipes, the shopping list, timers and saved images."""
     await FoodPlanningStore(hass).async_remove()
+    await Store(hass, STORAGE_VERSION, PANTRY_BACKUP_KEY).async_remove()
     await TimerManager(hass).async_remove()
     await async_remove_offers_storage(hass)
     await async_delete_all_images(hass)

@@ -20,7 +20,6 @@ from .const import (
     ATTR_DURATION,
     ATTR_INGREDIENTS,
     ATTR_LABEL,
-    ATTR_ONLY_MISSING,
     ATTR_RECIPE,
     ATTR_TEXT,
     ATTR_TIMER,
@@ -34,7 +33,6 @@ from .const import (
     SERVICE_GET_WEEKLY_DINNERS,
     SERVICE_IMPORT_RECIPE,
     SERVICE_MARK_COOKED,
-    SERVICE_MOVE_BOUGHT_TO_PANTRY,
     SERVICE_PAUSE_TIMER,
     SERVICE_PLAN_WEEK,
     SERVICE_REMOVE_FROM_WEEK,
@@ -46,9 +44,9 @@ from .data import (
     async_add_recipe_to_shopping,
     async_import_recipe,
     async_mark_cooked,
-    async_move_bought_to_pantry,
+    async_shop_week,
 )
-from .store import SHOPPING, Recipe
+from .store import Recipe
 from .timers import Timer, TimerManager
 
 IMPORT_SCHEMA = vol.All(
@@ -64,7 +62,6 @@ IMPORT_SCHEMA = vol.All(
 ADD_SCHEMA = vol.Schema(
     {
         vol.Required(ATTR_RECIPE): cv.string,
-        vol.Optional(ATTR_ONLY_MISSING, default=False): cv.boolean,
         vol.Optional(ATTR_INGREDIENTS): vol.All(cv.ensure_list, [cv.string]),
     }
 )
@@ -164,15 +161,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
         added = async_add_recipe_to_shopping(
             entry,
             recipe,
-            only_missing=call.data[ATTR_ONLY_MISSING],
             ingredients=call.data.get(ATTR_INGREDIENTS),
         )
         await store.async_save()
         return {"added": added} if call.return_response else None
-
-    async def move_bought_to_pantry(call: ServiceCall) -> ServiceResponse:
-        moved = await async_move_bought_to_pantry(_loaded_entry(hass))
-        return {"moved": moved} if call.return_response else None
 
     def _timers() -> TimerManager:
         return _loaded_entry(hass).runtime_data.timers
@@ -246,12 +238,6 @@ def async_setup_services(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(
         DOMAIN,
-        SERVICE_MOVE_BOUGHT_TO_PANTRY,
-        move_bought_to_pantry,
-        supports_response=SupportsResponse.OPTIONAL,
-    )
-    hass.services.async_register(
-        DOMAIN,
         SERVICE_IMPORT_RECIPE,
         import_recipe,
         schema=IMPORT_SCHEMA,
@@ -303,11 +289,8 @@ def _async_setup_weekly_services(hass: HomeAssistant) -> None:
 
     async def add_week_to_shopping_list(call: ServiceCall) -> ServiceResponse:
         entry = _weekly_entry(hass)
-        data = entry.runtime_data
-        added = data.planner.add_to_shopping()
-        data.mergers[SHOPPING].async_schedule(item.uid for item in added)
-        await data.store.async_save()
-        return {"added": len(added)} if call.return_response else None
+        added = await async_shop_week(entry)
+        return {"added": added} if call.return_response else None
 
     hass.services.async_register(
         DOMAIN, SERVICE_MARK_COOKED, mark_cooked, schema=RECIPE_SCHEMA

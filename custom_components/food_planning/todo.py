@@ -1,4 +1,4 @@
-"""To-do lists: the food shopping list and what's at home (pantry)."""
+"""The food shopping list, as a to-do list."""
 
 from __future__ import annotations
 
@@ -16,7 +16,6 @@ from .const import DOMAIN
 from .data import FoodPlanningConfigEntry
 from .entity import FoodPlanningEntity
 from .store import (
-    PANTRY,
     SHOPPING,
     STATUS_COMPLETED,
     STATUS_NEEDS_ACTION,
@@ -31,10 +30,8 @@ async def async_setup_entry(
     entry: FoodPlanningConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the shopping list and the pantry."""
-    async_add_entities(
-        [FoodList(entry, "shopping_list", SHOPPING), FoodList(entry, "pantry", PANTRY)]
-    )
+    """Set up the shopping list."""
+    async_add_entities([FoodList(entry, "shopping_list", SHOPPING)])
 
 
 def _item_not_found(uid: str) -> ServiceValidationError:
@@ -48,8 +45,7 @@ def _item_not_found(uid: str) -> ServiceValidationError:
 class FoodList(FoodPlanningEntity, TodoListEntity):
     """A list of food items. Works with the to-do card and Assist.
 
-    On the shopping list, ticking an item means bought; in the pantry, it
-    means used up. New items are checked for duplicates by the AI.
+    Ticking an item means bought. New items are checked for duplicates by the AI.
     """
 
     _attr_supported_features = (

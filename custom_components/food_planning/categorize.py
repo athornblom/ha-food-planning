@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import CONF_AI_TASK_ENTITY
 from .extraction import CATEGORY_RULES, async_generate_data
-from .pantry_match import parse_names
+from .products import parse_names
 from .store import Recipe
 
 if TYPE_CHECKING:

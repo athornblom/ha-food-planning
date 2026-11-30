@@ -153,6 +153,16 @@ def test_set_up_use_reload_and_unload(tmp_path):
             assert hass.states.get(entity_id) is not None, entity_id
         assert hass.states.get("sensor.food_planning_recipes").state == "2"
 
+        # At home is gone, but its items are kept.
+        assert hass.states.get("todo.food_planning_pantry") is None
+        assert not hass.services.has_service("food_planning", "move_bought_to_pantry")
+        backup = json.loads(
+            (tmp_path / ".storage/food_planning.pantry_backup").read_text()
+        )
+        assert [
+            [i["summary"] for i in s["items"]] for s in backup["data"]["snapshots"]
+        ] == [["Ris"]]
+
         data = await client.subscribe("food_planning/recipes/subscribe")
         assert [r["title"] for r in data["recipes"]] == ["Köttfärssås", "Kladdkaka"]
 
@@ -172,11 +182,48 @@ def test_set_up_use_reload_and_unload(tmp_path):
             "Köttfärssås"
         )
 
+        # "Have this already?": untick one, mark one as always at home.
+        async def rows():
+            result = await client.call(type="food_planning/week/shopping")
+            return {r["key"]: r for r in result["result"]["rows"]}
+
+        before = await rows()
+        assert list(before) == [
+            "köttfärs",
+            "1 gul lök",
+            "400 g krossade tomater",
+            "salt",
+        ]
+        assert before["köttfärs"]["on_list"]
+        assert before["salt"]["staple"]
+        result = await client.call(
+            type="food_planning/staples/set", product="1 gul lök", staple=True
+        )
+        assert result["success"]
+        assert (await rows())["1 gul lök"]["staple"]
+        assert hass.states.get("sensor.food_planning_week_to_buy").state == "1"
+        result = await client.call(
+            type="food_planning/week/update",
+            action="shop",
+            products=["400 g krossade tomater"],
+        )
+        assert result["result"] == {"added": 1}
+        assert (await rows())["400 g krossade tomater"]["on_list"]
+
         result = await client.call(type="food_planning/recipes/cooked", uid="r1")
         assert result["success"]
         assert hass.states.get("sensor.food_planning_last_cooked").attributes[
             "title"
         ] == ("Köttfärssås")
+
+        result = await client.call(
+            type="food_planning/recipes/cooked", uid="r1", undo=True
+        )
+        assert result["success"]
+        assert (
+            hass.states.get("sensor.food_planning_dinner_tonight").state
+            == "Köttfärssås"
+        )
 
         assert await hass.config_entries.async_reload(entry.entry_id)
         assert hass.states.get("sensor.food_planning_recipes").state == "2"

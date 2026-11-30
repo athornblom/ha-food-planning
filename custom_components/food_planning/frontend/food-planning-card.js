@@ -23,9 +23,6 @@ const STRINGS = {
     empty: "Inga recept än. Klistra in en länk eller en recepttext ovan.",
     search: "Sök recept eller ingrediens",
     noMatch: "Inga recept matchar.",
-    filterAll: "Alla",
-    filterReady: "Redo att laga",
-    filterMissing: "Saknar något",
     filterQuick: "⚡ Max 30 min",
     allCategories: "Alla kategorier",
     fieldCategories: "Kategorier",
@@ -42,21 +39,24 @@ const STRINGS = {
     catSaved: "Kategorierna är sparade.",
     catSorting: "Sorterar om recepten… det tar en stund.",
     catSorted: (n) => (n ? `Klart. ${n} ${n === 1 ? "recept" : "recept"} fick nya kategorier.` : "Klart. Inga recept behövde ändras."),
-    missingBadge: (n) => `Saknar ${n}`,
-    notAtHome: "saknas hemma",
-    ready: "✓ Redo att laga",
-    readyLong: "Allt finns hemma. Dags att laga!",
-    missingLong: (items) => `Saknas hemma: ${items.join(", ")}`,
     onList: (n) => `🛒 ${n} ${n === 1 ? "vara" : "varor"} på inköpslistan`,
     addSelected: (n) => (n ? `Lägg valda i inköpslistan (${n})` : "Välj ingredienser att handla"),
-    selectHint: "Bocka i det du vill handla. Det som saknas hemma är förvalt.",
+    selectHint: "Bocka i det du vill handla. Det ni alltid har hemma är inte förvalt.",
     cooked: "Lagad",
     cookingMode: "🍳 Matlagningsläge",
     cookingOn: "🍳 Matlagningsläge på",
     cookingActive: "Skärmen hålls tänd medan receptet är öppet.",
     wakeNeedsHttps: "Matlagningsläget kräver att Home Assistant öppnas via https (t.ex. https://homeassistant.athornblom.se).",
     wakeUnsupported: "Den här webbläsaren kan inte hålla skärmen tänd.",
-    cookedDone: "Markerad som lagad. Hemma uppdateras med det som gick åt.",
+    cookedDone: "Markerad som lagad.",
+    cookedUndo: "↩ Ångra lagad",
+    cookedUndone: "Ångrat.",
+    checkTitle: "Har du något av det här redan?",
+    checkHint: "Bocka ur det du har. 🏠 = har alltid hemma, är inte ibockat nästa gång.",
+    checkAdd: (n) => (n ? `Lägg i inköpslistan (${n})` : "Inget att handla"),
+    checkStaple: "Har alltid hemma",
+    checkOnList: "finns på listan",
+    checkEmpty: "Inga middagar att handla till.",
     ingredients: "Ingredienser",
     steps: "Gör så här",
     notes: "Tips",
@@ -87,7 +87,7 @@ const STRINGS = {
     weekPlan: "Föreslå middagar",
     weekPlanning: "Tar fram förslag…",
     weekNew: "Ny plan",
-    weekShop: (n) => (n ? `🛒 Handla till veckan · ${n} ${n === 1 ? "vara" : "varor"}` : "🛒 Allt till veckan finns"),
+    weekShop: "🛒 Handla till veckan",
     weekShopped: (n) => (n ? `${n} ${n === 1 ? "vara" : "varor"} lades på inköpslistan.` : "Allt fanns redan på listan."),
     weekSwap: "Byt",
     weekRemove: "Ta bort för veckan",
@@ -115,9 +115,6 @@ const STRINGS = {
     empty: "No recipes yet. Paste a link or recipe text above.",
     search: "Search recipes or ingredients",
     noMatch: "No recipes match.",
-    filterAll: "All",
-    filterReady: "Ready to cook",
-    filterMissing: "Missing something",
     filterQuick: "⚡ 30 min or less",
     allCategories: "All categories",
     fieldCategories: "Categories",
@@ -134,21 +131,24 @@ const STRINGS = {
     catSaved: "Categories saved.",
     catSorting: "Re-sorting the recipes… this takes a moment.",
     catSorted: (n) => (n ? `Done. ${n} ${n === 1 ? "recipe" : "recipes"} got new categories.` : "Done. No recipes needed changing."),
-    missingBadge: (n) => `Missing ${n}`,
-    notAtHome: "not at home",
-    ready: "✓ Ready to cook",
-    readyLong: "Everything is at home. Time to cook!",
-    missingLong: (items) => `Not at home: ${items.join(", ")}`,
     onList: (n) => `🛒 ${n} ${n === 1 ? "item" : "items"} on the shopping list`,
     addSelected: (n) => (n ? `Add selected to shopping list (${n})` : "Pick ingredients to buy"),
-    selectHint: "Tick what you want to buy. What's missing at home is preselected.",
+    selectHint: "Tick what you want to buy. What you always have isn't preselected.",
     cooked: "Cooked",
     cookingMode: "🍳 Cooking mode",
     cookingOn: "🍳 Cooking mode on",
     cookingActive: "The screen stays on while the recipe is open.",
     wakeNeedsHttps: "Cooking mode needs Home Assistant to be opened over https.",
     wakeUnsupported: "This browser can't keep the screen on.",
-    cookedDone: "Marked as cooked. At home is being updated with what was used.",
+    cookedDone: "Marked as cooked.",
+    cookedUndo: "↩ Undo cooked",
+    cookedUndone: "Undone.",
+    checkTitle: "Do you have any of this already?",
+    checkHint: "Untick what you have. 🏠 = always at home, not ticked next time.",
+    checkAdd: (n) => (n ? `Add to shopping list (${n})` : "Nothing to buy"),
+    checkStaple: "Always at home",
+    checkOnList: "on the list",
+    checkEmpty: "No dinners to shop for.",
     ingredients: "Ingredients",
     steps: "Steps",
     notes: "Tips",
@@ -179,7 +179,7 @@ const STRINGS = {
     weekPlan: "Suggest dinners",
     weekPlanning: "Picking dinners…",
     weekNew: "New plan",
-    weekShop: (n) => (n ? `🛒 Shop for the week · ${n} ${n === 1 ? "item" : "items"}` : "🛒 Everything for the week is there"),
+    weekShop: "🛒 Shop for the week",
     weekShopped: (n) => (n ? `${n} ${n === 1 ? "item" : "items"} added to the shopping list.` : "Everything was already on the list."),
     weekSwap: "Swap",
     weekRemove: "Remove for this week",
@@ -332,9 +332,6 @@ const OFFER_STRINGS = {
     plus: "Plus",
     also: "Även",
     pieces: "för",
-    refill: "Fyll på – extrapris",
-    refillAdd: "Lägg på inköpslistan",
-    refillHide: "Dölj till nästa vecka",
     added: (name) => `”${name}” lades på inköpslistan.`,
     listSavings: (kr) => `Extrapris på listan: spara minst ${kr}`,
   },
@@ -353,9 +350,6 @@ const OFFER_STRINGS = {
     plus: "Member",
     also: "Also",
     pieces: "for",
-    refill: "Stock up – on offer",
-    refillAdd: "Add to shopping list",
-    refillHide: "Hide until next week",
     added: (name) => `“${name}” was added to the shopping list.`,
     listSavings: (kr) => `Offers on the list: save at least ${kr}`,
   },
@@ -386,16 +380,6 @@ function formatOfferDate(iso, lang) {
 function offerScore(recipe) {
   const offers = Object.values(recipe.offers || {});
   return offers.filter((list) => list[0].deal).length * 10 + offers.length;
-}
-
-/** "2026-W46", as the integration names weeks. */
-function isoWeek(date) {
-  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  const day = d.getUTCDay() || 7;
-  d.setUTCDate(d.getUTCDate() + 4 - day);
-  const start = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  const week = Math.ceil(((d - start) / 86400000 + 1) / 7);
-  return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
 }
 
 /** Same as the integration's name_key: casefold, single spaces. */
@@ -475,7 +459,6 @@ const SHARED_CSS = `
     display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px;
     background: var(--secondary-background-color); color: var(--secondary-text-color);
   }
-  .badge.ready { background: var(--success-color, #43a047); color: #fff; }
   .cat {
     display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500;
     padding: 2px 9px; border-radius: 999px; line-height: 1.5; white-space: nowrap;
@@ -508,7 +491,6 @@ class FoodPlanningCard extends HTMLElement {
     this.attachShadow({ mode: "open" });
     this._recipes = null;
     this._search = "";
-    this._filter = "all";
     this._category = null;
     this._categories = [];
     this._unsub = null;
@@ -614,7 +596,7 @@ class FoodPlanningCard extends HTMLElement {
       .tile:focus-visible { outline: 2px solid var(--primary-color); }
       .tile img, .tile .placeholder { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
       .tile .badge { position: absolute; top: 8px; left: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
-      .tile .badge:not(.ready) { background: rgba(0, 0, 0, 0.65); color: #fff; }
+      .tile .badge { background: rgba(0, 0, 0, 0.65); color: #fff; }
       .tile .badge.time { left: auto; right: 8px; background: rgba(0, 0, 0, 0.65); color: #fff; }
       .tile .badge.time.quick { background: var(--primary-color); color: var(--text-primary-color, #fff); }
       .tile .name { padding: 8px 10px 4px; font-weight: 500; line-height: 1.25; }
@@ -709,18 +691,6 @@ class FoodPlanningCard extends HTMLElement {
       this._renderGrid();
     });
     this._chips = el("div", { cls: "chips" });
-    for (const [key, label] of [
-      ["all", t.filterAll],
-      ["ready", t.filterReady],
-      ["missing", t.filterMissing],
-    ]) {
-      const chip = el("button", { cls: "chip", text: label, attrs: { "data-filter": key } });
-      chip.addEventListener("click", () => {
-        this._filter = key;
-        this._renderGrid();
-      });
-      this._chips.append(chip);
-    }
     this._quick = false;
     this._quickChip = el("button", { cls: "chip", text: t.filterQuick });
     this._quickChip.addEventListener("click", () => {
@@ -929,15 +899,11 @@ class FoodPlanningCard extends HTMLElement {
     if (!this._grid) return;
     const t = this._t;
     const recipes = this._recipes || [];
-    for (const chip of this._chips.children) {
-      if (chip.dataset.filter) chip.classList.toggle("active", chip.dataset.filter === this._filter);
-    }
     this._quickChip.classList.toggle("active", this._quick);
     this._offerChip.toggleAttribute("hidden", !this._offersEnabled);
     const offerFilter = this._offerFilter && this._offersEnabled;
     this._offerChip.classList.toggle("active", offerFilter);
     const shown = recipes.filter((r) => {
-      if (this._filter !== "all" && r.status !== this._filter) return false;
       if (offerFilter && !Object.keys(r.offers || {}).length) return false;
       if (this._quick && !(r.total_minutes && r.total_minutes <= QUICK_MINUTES)) return false;
       if (this._category && !(r.categories || []).includes(this._category)) return false;
@@ -971,8 +937,6 @@ class FoodPlanningCard extends HTMLElement {
     } else {
       tile.append(recipeImage(recipe));
     }
-    if (recipe.status === "ready") tile.append(el("span", { cls: "badge ready", text: t.ready }));
-    if (recipe.status === "missing") tile.append(el("span", { cls: "badge", text: t.missingBadge(recipe.missing.length) }));
     if (recipe.total_minutes) {
       const time = el("span", { cls: "badge time", text: `⏱ ${formatMinutes(recipe.total_minutes)}` });
       time.classList.toggle("quick", recipe.total_minutes <= QUICK_MINUTES);
@@ -1000,13 +964,19 @@ class FoodPlanningCard extends HTMLElement {
     if (action === "plan") this._setStatus(this._t.weekPlanning);
     try {
       const result = await this._hass.callWS({ type: `${DOMAIN}/week/update`, action, ...(uid ? { uid } : {}) });
-      if (action === "shop") this._setStatus(this._t.weekShopped(result?.added ?? 0));
-      else if (action === "plan") this._setStatus(result?.added ? this._t.weekPlanned(result.added) : this._t.weekNoMore);
+      if (action === "plan") this._setStatus(result?.added ? this._t.weekPlanned(result.added) : this._t.weekNoMore);
       if (button) button.disabled = false;
     } catch (err) {
       this._setStatus(errorMessage(err), true);
       if (button) button.disabled = false;
     }
+  }
+
+  /** "Have this already?", then what's still ticked goes on the list. */
+  _checkAndShop() {
+    const check = document.createElement("food-planning-shop-check");
+    check.setup({ hass: this._hass, t: this._t, onAdded: (n) => this._setStatus(this._t.weekShopped(n)) });
+    document.body.append(check);
   }
 
   _renderWeek() {
@@ -1029,10 +999,9 @@ class FoodPlanningCard extends HTMLElement {
     header.append(el("span", { cls: "progress", text: t.weekProgress(cooked, dinners.length, (week.week || "").split("-W")[1] || "") }));
     const byUid = new Map((this._recipes || []).map((r) => [r.uid, r]));
     const rows = dinners.map((dinner) => this._weekRow(dinner, byUid.get(dinner.recipe_uid)));
-    const toBuy = new Set(dinners.filter((d) => !d.cooked).flatMap((d) => d.missing || []));
-    const shop = el("button", { cls: "grow", text: t.weekShop(toBuy.size) });
-    shop.disabled = toBuy.size === 0;
-    shop.addEventListener("click", () => this._weekAction("shop", null, shop));
+    const shop = el("button", { cls: "grow", text: t.weekShop });
+    shop.disabled = !dinners.some((d) => !d.cooked && !d.idea);
+    shop.addEventListener("click", () => this._checkAndShop());
     const again = el("button", { cls: "secondary", text: t.weekNew });
     again.addEventListener("click", () => this._weekAction("plan", null, again));
     this._weekBox.replaceChildren(header, ...rows, el("footer", {}, shop, again));
@@ -1051,8 +1020,6 @@ class FoodPlanningCard extends HTMLElement {
       if (dinner.total_minutes) {
         meta.append(el("span", { text: `${dinner.total_minutes <= QUICK_MINUTES ? "⚡" : "⏱"} ${formatMinutes(dinner.total_minutes)}` }));
       }
-      if (dinner.missing && !dinner.missing.length) meta.append(el("span", { cls: "ok", text: t.ready }));
-      else if (dinner.missing?.length) meta.append(el("span", { cls: "warn", text: t.missingBadge(dinner.missing.length) }));
       const deal = (dinner.deals || [])[0];
       if (deal) {
         const name = deal.product.charAt(0).toUpperCase() + deal.product.slice(1);
@@ -1874,7 +1841,6 @@ class FoodPlanningRecipeDialog extends HTMLElement {
         margin-top: 14px; padding: 10px 14px; border-radius: 8px;
         background: var(--secondary-background-color);
       }
-      .state.ready { background: rgba(67, 160, 71, 0.15); }
       .state span { flex: 1; }
       .columns {
         display: grid; gap: 24px; margin-top: 20px;
@@ -1889,9 +1855,7 @@ class FoodPlanningRecipeDialog extends HTMLElement {
       ul.ingredients li { padding: 6px 0; border-bottom: 1px solid var(--divider-color); line-height: 1.35; }
       ul.ingredients label { display: flex; align-items: baseline; gap: 10px; cursor: pointer; }
       ul.ingredients input { width: 18px; height: 18px; flex: none; margin: 0; position: relative; top: 3px; accent-color: var(--primary-color); }
-      ul.ingredients .note { margin-left: auto; padding-left: 8px; white-space: nowrap; color: var(--warning-color, #ffa600); font-size: 12px; }
       ul.ingredients .offer-tag { margin-left: auto; position: relative; top: -1px; }
-      ul.ingredients .note + .offer-tag { margin-left: 6px; }
       ul.ingredients .offer-pop { margin-left: 28px; }
       .offers-line { font-size: 12px; color: var(--secondary-text-color); margin: 0 0 6px; }
       ol.steps { margin: 0; padding: 0; list-style: none; counter-reset: step; }
@@ -2016,24 +1980,22 @@ class FoodPlanningRecipeDialog extends HTMLElement {
 
     let state = null;
     const stateLines = [];
-    if (recipe.status === "ready") stateLines.push(t.readyLong);
-    if (recipe.status === "missing") stateLines.push(t.missingLong(recipe.missing));
     if (recipe.on_list) stateLines.push(t.onList(recipe.on_list));
     if (stateLines.length) {
       state = el(
         "div",
-        { cls: `state ${recipe.status === "ready" ? "ready" : ""}` },
+        { cls: "state" },
         el("span", {}, ...stateLines.map((line) => el("div", { text: line })))
       );
     }
-    const missingSet = new Set(recipe.missing || []);
 
-    // Ingredients to put on the shopping list. Starts as what's missing at
-    // home and follows new checks until the user changes the selection.
-    const missingKey = JSON.stringify(recipe.missing || []);
-    if (!this._selectionTouched && this._selectionKey !== missingKey) {
-      this._selected = new Set(recipe.missing || []);
-      this._selectionKey = missingKey;
+    // Ingredients to put on the shopping list. Starts as everything but
+    // what's always at home, until the user changes the selection.
+    const wanted = recipe.ingredients.filter((i) => !(recipe.staples || []).includes(i));
+    const wantedKey = JSON.stringify(wanted);
+    if (!this._selectionTouched && this._selectionKey !== wantedKey) {
+      this._selected = new Set(wanted);
+      this._selectionKey = wantedKey;
     }
     const ingredients = el("ul", { cls: "ingredients" });
     const addButton = el("button");
@@ -2047,14 +2009,13 @@ class FoodPlanningRecipeDialog extends HTMLElement {
       const box = el("input", { attrs: { type: "checkbox" } });
       box.checked = this._selected.has(text);
       const label = el("label", {}, box, el("span", { text }));
-      if (missingSet.has(text)) label.append(el("span", { cls: "note", text: t.notAtHome }));
       box.addEventListener("change", () => {
         this._selectionTouched = true;
         if (box.checked) this._selected.add(text);
         else this._selected.delete(text);
         updateAddButton();
       });
-      const li = el("li", { cls: missingSet.has(text) ? "missing" : "" }, label);
+      const li = el("li", {}, label);
       const found = offers[String(index)];
       if (found) {
         const tag = offerTag(found[0], this._o);
@@ -2098,7 +2059,7 @@ class FoodPlanningRecipeDialog extends HTMLElement {
     addButton.addEventListener("click", () =>
       this._addToList(addButton, recipe.ingredients.filter((i) => this._selected.has(i)))
     );
-    const cookedButton = el("button", { cls: "secondary", text: `✓ ${t.cooked}` });
+    const cookedButton = el("button", { cls: "secondary", text: this._justCooked ? t.cookedUndo : `✓ ${t.cooked}` });
     cookedButton.addEventListener("click", () => this._markCooked(cookedButton));
     let weekButton = null;
     if (this._week?.enabled) {
@@ -2282,8 +2243,11 @@ class FoodPlanningRecipeDialog extends HTMLElement {
   async _markCooked(button) {
     button.disabled = true;
     try {
-      await this._hass.callWS({ type: `${DOMAIN}/recipes/cooked`, uid: this._uid });
-      this._setStatus(this._t.cookedDone);
+      const undo = Boolean(this._justCooked);
+      await this._hass.callWS({ type: `${DOMAIN}/recipes/cooked`, uid: this._uid, undo });
+      this._justCooked = !undo;
+      this._setStatus(undo ? this._t.cookedUndone : this._t.cookedDone);
+      this._render();
     } catch (err) {
       this._setStatus(errorMessage(err), true);
       button.disabled = false;
@@ -2302,6 +2266,169 @@ class FoodPlanningRecipeDialog extends HTMLElement {
   }
 }
 
+/** "Have this already?": everything the week needs, ticked, to add to the list. */
+class FoodPlanningShopCheck extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._rows = null;
+    this._chosen = new Set();
+    this._onKey = (ev) => {
+      if (ev.key === "Escape") this.remove();
+    };
+  }
+
+  setup({ hass, t, onAdded }) {
+    this._hass = hass;
+    this._t = t;
+    this._onAdded = onAdded;
+  }
+
+  connectedCallback() {
+    document.addEventListener("keydown", this._onKey);
+    this._render();
+    this._load();
+  }
+
+  disconnectedCallback() {
+    document.removeEventListener("keydown", this._onKey);
+  }
+
+  async _load() {
+    try {
+      const { rows } = await this._hass.callWS({ type: `${DOMAIN}/week/shopping` });
+      this._chosen = new Set(rows.filter((r) => !r.staple && !r.on_list).map((r) => r.key));
+      this._rows = rows;
+    } catch (err) {
+      this._error = errorMessage(err);
+    }
+    this._render();
+  }
+
+  async _toggleStaple(row) {
+    const staple = !row.staple;
+    try {
+      await this._hass.callWS({ type: `${DOMAIN}/staples/set`, product: row.key, staple });
+      row.staple = staple;
+      if (staple) this._chosen.delete(row.key);
+      else this._chosen.add(row.key);
+      this._error = null;
+    } catch (err) {
+      this._error = errorMessage(err);
+    }
+    this._render();
+  }
+
+  async _add(button) {
+    button.disabled = true;
+    try {
+      const result = await this._hass.callWS({
+        type: `${DOMAIN}/week/update`,
+        action: "shop",
+        products: [...this._chosen],
+      });
+      this._onAdded(result?.added ?? 0);
+      this.remove();
+    } catch (err) {
+      this._error = errorMessage(err);
+      this._render();
+    }
+  }
+
+  _row(row) {
+    const t = this._t;
+    const box = el("input", { attrs: { type: "checkbox" } });
+    box.checked = this._chosen.has(row.key);
+    box.addEventListener("change", () => {
+      if (box.checked) this._chosen.add(row.key);
+      else this._chosen.delete(row.key);
+      this._updateAdd();
+    });
+    const sub = [row.on_list ? t.checkOnList : null, ...row.recipes].filter(Boolean).join(" · ");
+    const label = el(
+      "label",
+      {},
+      box,
+      el("span", { cls: "what" }, el("span", { text: row.texts.join(" + ") }), el("span", { cls: "sub", text: sub }))
+    );
+    const li = el("li", {}, label);
+    if (!row.optional) {
+      const home = el("button", {
+        cls: row.staple ? "home on" : "home",
+        text: "🏠",
+        attrs: { type: "button", title: t.checkStaple, "aria-label": t.checkStaple, "aria-pressed": String(row.staple) },
+      });
+      home.addEventListener("click", () => this._toggleStaple(row));
+      li.append(home);
+    }
+    return li;
+  }
+
+  _updateAdd() {
+    const n = this._chosen.size;
+    this._addButton.textContent = this._t.checkAdd(n);
+    this._addButton.disabled = n === 0;
+  }
+
+  _render() {
+    const t = this._t;
+    const style = el("style", {
+      text:
+        SHARED_CSS +
+        `
+      .backdrop {
+        position: fixed; inset: 0; z-index: 9999; background: rgba(0, 0, 0, 0.55);
+        display: flex; align-items: flex-start; justify-content: center; padding: 24px 12px; box-sizing: border-box;
+      }
+      .panel {
+        width: 100%; max-width: 560px; max-height: 100%; display: flex; flex-direction: column;
+        background: var(--card-background-color, #fff); color: var(--primary-text-color);
+        border-radius: var(--fp-radius); overflow: hidden;
+      }
+      header, footer { padding: 14px 18px; }
+      footer { display: flex; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--divider-color); }
+      footer .grow { flex: 1; }
+      h2 { margin: 0; font-size: 20px; font-weight: 500; }
+      .hint { margin: 4px 0 0; font-size: 13px; color: var(--secondary-text-color); }
+      ul { list-style: none; margin: 0; padding: 0 18px; overflow-y: auto; }
+      li { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--divider-color); }
+      label { flex: 1; min-width: 0; display: flex; gap: 12px; align-items: center; padding: 8px 0; cursor: pointer; }
+      label input { width: 22px; height: 22px; flex: none; accent-color: var(--primary-color); }
+      .what { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+      .sub { font-size: 12px; color: var(--secondary-text-color); }
+      .home { background: transparent; padding: 0; width: 40px; height: 40px; opacity: 0.35; filter: grayscale(1); flex: none; }
+      .home.on { opacity: 1; filter: none; }
+      .status { margin: 0; padding: 0 18px 8px; }
+    `,
+    });
+    this._addButton = el("button", { cls: "grow" });
+    this._addButton.addEventListener("click", () => this._add(this._addButton));
+    this._updateAdd();
+    const cancel = el("button", { cls: "secondary", text: t.cancel });
+    cancel.addEventListener("click", () => this.remove());
+    const list = el("ul", {}, ...(this._rows || []).map((row) => this._row(row)));
+    const empty = this._rows && !this._rows.length ? t.checkEmpty : "";
+    const panel = el(
+      "div",
+      { cls: "panel", attrs: { role: "dialog", "aria-modal": "true", "aria-label": t.checkTitle } },
+      el("header", {}, el("h2", { text: t.checkTitle }), el("p", { cls: "hint", text: empty || t.checkHint })),
+      list,
+      this._error ? el("p", { cls: "status error", text: this._error }) : null,
+      el("footer", {}, this._addButton, cancel)
+    );
+    const backdrop = el("div", { cls: "backdrop" }, panel);
+    backdrop.addEventListener("click", (ev) => {
+      if (ev.target === backdrop) this.remove();
+    });
+    const scroll = this.shadowRoot.querySelector("ul")?.scrollTop || 0;
+    this.shadowRoot.replaceChildren(style, backdrop);
+    list.scrollTop = scroll;
+  }
+}
+
+if (!customElements.get("food-planning-shop-check")) {
+  customElements.define("food-planning-shop-check", FoodPlanningShopCheck);
+}
 if (!customElements.get("food-planning-recipe-dialog")) {
   customElements.define("food-planning-recipe-dialog", FoodPlanningRecipeDialog);
 }
@@ -2320,12 +2447,11 @@ if (!customElements.get("food-planning-card")) {
 /* ------------------------------------------------------------------ */
 
 const NAV_STRINGS = {
-  sv: { shopping: "Inköpslista", pantry: "Hemma", recipes: "Recept", offers: "Erbjudanden" },
-  en: { shopping: "Shopping list", pantry: "At home", recipes: "Recipes", offers: "Offers" },
+  sv: { shopping: "Inköpslista", recipes: "Recept", offers: "Erbjudanden" },
+  en: { shopping: "Shopping list", recipes: "Recipes", offers: "Offers" },
 };
 const NAV_ITEMS = [
   { key: "shopping", path: "inkopslista", icon: "🛒" },
-  { key: "pantry", path: "hemma", icon: "🏠" },
   { key: "recipes", path: "recept", icon: "📖" },
   { key: "offers", path: "erbjudanden", icon: "🏷", offers: true },
 ];
@@ -2465,7 +2591,7 @@ class FoodPlanningNav extends HTMLElement {
 }
 
 /* ------------------------------------------------------------------ */
-/* Shopping list / At home list card                                   */
+/* Shopping list card                                                  */
 /* ------------------------------------------------------------------ */
 
 const LIST_STRINGS = {
@@ -2473,13 +2599,7 @@ const LIST_STRINGS = {
     shopping: {
       title: "Inköpslista", open: "Att köpa", done: "I korgen",
       empty: "Inköpslistan är tom.", add: "Lägg till vara…",
-      move: (n) => `🏠 Flytta till Hemma (${n})`, clear: "Rensa korgen",
-      moved: (n) => `${n} ${n === 1 ? "vara" : "varor"} flyttades till Hemma.`,
-    },
-    pantry: {
-      title: "Hemma", open: "Finns hemma", done: "Slut",
-      empty: "Inget registrerat hemma än.", add: "Lägg till något som finns hemma…",
-      clear: "Rensa det som är slut",
+      clear: "Rensa korgen",
     },
     edit: "Ändra", remove: "Ta bort", save: "Spara", cancel: "Avbryt",
     showDone: (n) => `Visa (${n})`, hideDone: "Dölj",
@@ -2489,13 +2609,7 @@ const LIST_STRINGS = {
     shopping: {
       title: "Shopping list", open: "To buy", done: "In the basket",
       empty: "The shopping list is empty.", add: "Add an item…",
-      move: (n) => `🏠 Move home (${n})`, clear: "Clear basket",
-      moved: (n) => `${n} ${n === 1 ? "item" : "items"} moved to At home.`,
-    },
-    pantry: {
-      title: "At home", open: "At home", done: "Used up",
-      empty: "Nothing at home yet.", add: "Add something you have…",
-      clear: "Clear used up",
+      clear: "Clear basket",
     },
     edit: "Edit", remove: "Delete", save: "Save", cancel: "Cancel",
     showDone: (n) => `Show (${n})`, hideDone: "Hide",
@@ -2504,12 +2618,12 @@ const LIST_STRINGS = {
 };
 
 /**
- * A food list (shopping list or At home) on top of the integration's to-do
+ * The shopping list, on top of the integration's to-do
  * entity. Uses Home Assistant's to-do API, so it stays in sync with Assist,
  * the companion app and the AI merging.
  *
  *   type: custom:food-planning-list-card
- *   list: shopping | pantry
+ *   list: shopping
  */
 class FoodPlanningListCard extends HTMLElement {
   constructor() {
@@ -2526,8 +2640,8 @@ class FoodPlanningListCard extends HTMLElement {
   }
 
   setConfig(config) {
-    if (!config || !["shopping", "pantry"].includes(config.list)) {
-      throw new Error("list must be 'shopping' or 'pantry'");
+    if (config?.list !== "shopping") {
+      throw new Error("list must be 'shopping'");
     }
     this._config = config;
     const strings = LIST_STRINGS[config.language] || LIST_STRINGS.sv;
@@ -2540,11 +2654,7 @@ class FoodPlanningListCard extends HTMLElement {
     this._hass = hass;
     const entity =
       this._config.entity ||
-      findListEntity(
-        hass,
-        this._config.list === "shopping" ? "shopping_list" : "pantry",
-        this._config.list === "shopping" ? "todo.food_planning_shopping_list" : "todo.food_planning_pantry"
-      );
+      findListEntity(hass, "shopping_list", "todo.food_planning_shopping_list");
     if (entity !== this._entity) {
       this._entity = entity;
       this._subscribe();
@@ -2596,60 +2706,6 @@ class FoodPlanningListCard extends HTMLElement {
       { type: `${DOMAIN}/offers/items/subscribe` }
     );
     this._offersUnsub.catch(() => {});
-  }
-
-  /** At home items hidden from the stock-up strip, until next week. */
-  _hiddenRefill() {
-    const week = isoWeek(new Date());
-    try {
-      const saved = JSON.parse(localStorage.getItem("food_planning.refill_hidden") || "{}");
-      return saved.week === week ? new Set(saved.keys) : new Set();
-    } catch (_err) {
-      return new Set();
-    }
-  }
-
-  _hideRefill(key) {
-    const keys = this._hiddenRefill();
-    keys.add(key);
-    try {
-      localStorage.setItem("food_planning.refill_hidden", JSON.stringify({ week: isoWeek(new Date()), keys: [...keys] }));
-    } catch (_err) {
-      /* private mode: hidden until reload */
-    }
-    this._render();
-  }
-
-  _refillStrip() {
-    const o = this._o;
-    const hidden = this._hiddenRefill();
-    const refill = (this._offers?.refill || []).filter((r) => !hidden.has(nameKey(r.summary)));
-    if (!refill.length) return null;
-    const rows = refill.map((r) => {
-      const add = el("button", { cls: "icon-button add", text: "+", attrs: { title: o.refillAdd, "aria-label": o.refillAdd } });
-      add.addEventListener("click", async () => {
-        add.disabled = true;
-        const shopping = findListEntity(this._hass, "shopping_list", "todo.food_planning_shopping_list");
-        try {
-          await this._hass.callWS({
-            type: "call_service",
-            domain: "todo",
-            service: "add_item",
-            service_data: { item: r.summary },
-            target: { entity_id: shopping },
-          });
-          this._setStatus(o.added(r.summary));
-          this._hideRefill(nameKey(r.summary));
-        } catch (err) {
-          this._setStatus(errorMessage(err), true);
-          add.disabled = false;
-        }
-      });
-      const hide = el("button", { cls: "icon-button", text: "✕", attrs: { title: o.refillHide, "aria-label": o.refillHide } });
-      hide.addEventListener("click", () => this._hideRefill(nameKey(r.summary)));
-      return el("li", {}, el("span", { cls: "text", text: r.summary }), offerTag(r.offer, o, { chain: true }), add, hide);
-    });
-    return el("div", { cls: "refill" }, el("h2", {}, el("span", { text: o.refill })), el("ul", {}, ...rows));
   }
 
   async _call(service, data) {
@@ -2718,12 +2774,6 @@ class FoodPlanningListCard extends HTMLElement {
       .note { font-size: 12px; color: var(--secondary-text-color); margin: 12px 0 0; }
       li.has-offer { flex-wrap: wrap; }
       li .offer-pop { flex-basis: 100%; margin-left: 30px; }
-      .refill { margin-top: 8px; padding: 4px 12px 8px; border-radius: var(--fp-radius); background: color-mix(in srgb, #ffd21f 10%, transparent); }
-      .refill h2 { margin-top: 8px; }
-      .refill li { border-bottom: none; padding: 3px 0; }
-      .refill li .text { cursor: default; }
-      .refill .icon-button.add { color: var(--primary-color); font-size: 20px; }
-      .refill .icon-button.add:hover { color: var(--primary-color); }
       .savings { font-size: 12px; color: var(--secondary-text-color); margin: 8px 0 0; }
     `,
     });
@@ -2740,26 +2790,6 @@ class FoodPlanningListCard extends HTMLElement {
     });
 
     const toolbar = el("div", { cls: "toolbar" });
-    if (this._config.list === "shopping" && done.length) {
-      const move = el("button", { text: t.move(done.length) });
-      move.addEventListener("click", async () => {
-        move.disabled = true;
-        try {
-          const result = await this._hass.callWS({
-            type: "call_service",
-            domain: DOMAIN,
-            service: "move_bought_to_pantry",
-            service_data: {},
-            return_response: true,
-          });
-          this._setStatus(t.moved(result?.response?.moved ?? done.length));
-        } catch (err) {
-          this._setStatus(errorMessage(err), true);
-          move.disabled = false;
-        }
-      });
-      toolbar.append(move);
-    }
     if (done.length) {
       const clear = el("button", { cls: "secondary", text: t.clear });
       clear.addEventListener("click", () => this._call("remove_completed_items", {}));
@@ -2768,15 +2798,11 @@ class FoodPlanningListCard extends HTMLElement {
     this._status = el("p", { cls: "status", attrs: { hidden: "" } });
 
     const content = [];
-    if (this._config.list === "pantry" && this._offers) {
-      const strip = this._refillStrip();
-      if (strip) content.push(strip);
-    }
     if (this._items !== null && !items.length) content.push(el("p", { cls: "empty", text: t.empty }));
     if (open.length) {
       content.push(el("h2", {}, el("span", { text: `${t.open} (${open.length})` })));
       content.push(el("ul", {}, ...open.map((item) => this._row(item))));
-      if (this._config.list === "shopping" && this._offers) {
+      if (this._offers) {
         const seen = new Set();
         let saving = 0;
         for (const item of open) {
@@ -2876,8 +2902,7 @@ class FoodPlanningListCard extends HTMLElement {
     });
     const remove = el("button", { cls: "icon-button", text: "✕", attrs: { "aria-label": t.remove, title: t.remove } });
     remove.addEventListener("click", () => this._call("remove_item", { item: [item.uid] }));
-    // At home items on offer show in the stock-up strip instead.
-    const found = !isDone && this._config.list === "shopping" && this._offers?.items?.[nameKey(item.summary)];
+    const found = !isDone && this._offers?.items?.[nameKey(item.summary)];
     if (!found) return el("li", { cls: isDone ? "done" : "" }, check, text, remove);
     const tag = offerTag(found[0], this._o, { chain: true });
     tag.addEventListener("click", () => {
@@ -2896,7 +2921,7 @@ if (!customElements.get("food-planning-nav")) {
   window.customCards = window.customCards || [];
   window.customCards.push(
     { type: "food-planning-nav", name: "Food Planning navigation", description: "Tabs between the Food Planning views." },
-    { type: "food-planning-list-card", name: "Food Planning list", description: "The shopping list or the At home list." }
+    { type: "food-planning-list-card", name: "Food Planning list", description: "The shopping list." }
   );
 }
 
@@ -3199,244 +3224,6 @@ if (!customElements.get("food-planning-offers-card")) {
   });
 }
 
-/* ------------------------------------------------------------------ */
-/* "What can we cook?" box for the At home view                        */
-/* ------------------------------------------------------------------ */
-
-const COOK_STRINGS = {
-  sv: {
-    title: "🍳 Det här kan ni laga",
-    ready: "Allt finns hemma",
-    almost: "Nästan – saknar lite",
-    missing: (items) => `saknar ${items.join(", ")}`,
-    shop: "+ Handla",
-    added: (title, n) => `${n} ${n === 1 ? "vara" : "varor"} till ”${title}” lades på inköpslistan.`,
-    none: "Inget recept kan lagas med det som finns hemma just nu.",
-    checking: "Kollar recepten mot det som finns hemma…",
-    noRecipes: "Lägg till recept under Recept så visas här vad ni kan laga.",
-  },
-  en: {
-    title: "🍳 What you can cook",
-    ready: "Everything is at home",
-    almost: "Almost – missing a little",
-    missing: (items) => `missing ${items.join(", ")}`,
-    shop: "+ Shop",
-    added: (title, n) => `${n} ${n === 1 ? "item" : "items"} for “${title}” added to the shopping list.`,
-    none: "Nothing can be cooked with what's at home right now.",
-    checking: "Checking the recipes against what's at home…",
-    noRecipes: "Add recipes under Recipes to see what you can cook here.",
-  },
-};
-
-/**
- * Which recipes can be cooked with what's at home, and which are close.
- *
- *   type: custom:food-planning-cook-card
- *   almost: 2   # show recipes missing at most this many ingredients
- */
-class FoodPlanningCookCard extends HTMLElement {
-  constructor() {
-    super();
-    this.attachShadow({ mode: "open" });
-    this._recipes = null;
-    this._categories = [];
-    this._unsub = null;
-    this._subscribing = false;
-  }
-
-  setConfig(config) {
-    this._config = config || {};
-    this._t = COOK_STRINGS[this._config.language] || COOK_STRINGS.sv;
-    this._recipeStrings = STRINGS[this._config.language] || STRINGS.sv;
-    this._render();
-  }
-
-  set hass(hass) {
-    this._hass = hass;
-    if (!this._unsub && !this._subscribing && this.isConnected) this._subscribe();
-  }
-
-  connectedCallback() {
-    if (this._hass && !this._unsub && !this._subscribing) this._subscribe();
-  }
-
-  disconnectedCallback() {
-    if (this._unsub) {
-      this._unsub();
-      this._unsub = null;
-    }
-  }
-
-  getCardSize() {
-    return 3;
-  }
-
-  getGridOptions() {
-    return { columns: "full" };
-  }
-
-  async _subscribe() {
-    this._subscribing = true;
-    try {
-      this._unsub = await this._hass.connection.subscribeMessage(
-        (msg) => {
-          this._recipes = msg.recipes;
-          this._categories = msg.categories || [];
-          this._render();
-          if (this._dialog) this._dialog.update(this._recipes, this._categories);
-        },
-        { type: `${DOMAIN}/recipes/subscribe` }
-      );
-      if (!this.isConnected) this.disconnectedCallback();
-    } catch (_err) {
-      /* the recipe card shows the error; keep this box quiet */
-    } finally {
-      this._subscribing = false;
-    }
-  }
-
-  _render() {
-    if (!this._config) return;
-    const t = this._t;
-    const limit = Number(this._config.almost ?? 2);
-    const recipes = this._recipes || [];
-    const ready = recipes.filter((r) => r.status === "ready");
-    const almost = recipes
-      .filter((r) => r.status === "missing" && r.missing.length <= limit)
-      .sort((a, b) => a.missing.length - b.missing.length);
-    const unchecked = recipes.some((r) => r.status === null && r.ingredients.length);
-
-    const style = el("style", {
-      text:
-        SHARED_CSS +
-        `
-      ha-card { padding: 16px; }
-      h1 { margin: 0 0 4px; font-size: 18px; font-weight: 500; }
-      h2 {
-        margin: 14px 0 6px; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase;
-        color: var(--secondary-text-color); font-weight: 600;
-      }
-      .ready { display: flex; flex-wrap: wrap; gap: 8px; }
-      .pill {
-        all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px;
-        padding: 4px 12px 4px 4px; border-radius: 999px; background: var(--secondary-background-color);
-      }
-      .pill img, .pill .placeholder { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; font-size: 16px; }
-      .pill:focus-visible { outline: 2px solid var(--primary-color); }
-      .pill .time, li .name .time { font-size: 12px; font-weight: 400; color: var(--secondary-text-color); }
-      ul { list-style: none; margin: 0; padding: 0; }
-      li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--divider-color); }
-      li .what { flex: 1; min-width: 0; cursor: pointer; }
-      li .name { font-weight: 500; }
-      li .miss { font-size: 13px; color: var(--secondary-text-color); }
-      li button { padding: 6px 12px; font-size: 13px; flex: none; }
-      .muted { color: var(--secondary-text-color); margin: 8px 0 0; }
-    `,
-    });
-
-    const content = [el("h1", { text: t.title })];
-    if (this._recipes === null) {
-      // waiting for data
-    } else if (!recipes.length) {
-      content.push(el("p", { cls: "muted", text: t.noRecipes }));
-    } else {
-      if (ready.length) {
-        content.push(el("h2", { text: t.ready }));
-        const row = el("div", { cls: "ready" });
-        for (const recipe of ready) {
-          const pill = el("button", { cls: "pill" }, recipeImage(recipe), el("span", { text: recipe.title }));
-          if (recipe.total_minutes) pill.append(el("span", { cls: "time", text: formatMinutes(recipe.total_minutes) }));
-          pill.addEventListener("click", () => this._open(recipe.uid));
-          row.append(pill);
-        }
-        content.push(row);
-      }
-      if (almost.length) {
-        content.push(el("h2", { text: t.almost }));
-        const list = el("ul");
-        for (const recipe of almost) {
-          const what = el(
-            "div",
-            { cls: "what" },
-            el(
-              "div",
-              { cls: "name", text: recipe.title },
-              ...(recipe.total_minutes ? [el("span", { cls: "time", text: ` · ${formatMinutes(recipe.total_minutes)}` })] : [])
-            ),
-            el("div", { cls: "miss", text: t.missing(recipe.missing) })
-          );
-          what.addEventListener("click", () => this._open(recipe.uid));
-          const shop = el("button", { cls: "secondary", text: t.shop });
-          shop.addEventListener("click", () => this._shop(recipe, shop));
-          list.append(el("li", {}, what, shop));
-        }
-        content.push(list);
-      }
-      if (!ready.length && !almost.length) {
-        content.push(el("p", { cls: "muted", text: unchecked ? t.checking : t.none }));
-      } else if (unchecked) {
-        content.push(el("p", { cls: "muted", text: t.checking }));
-      }
-    }
-    this._status = el("p", { cls: "status", attrs: { hidden: "" } });
-    content.push(this._status);
-    this.shadowRoot.replaceChildren(style, el("ha-card", {}, ...content));
-    if (this._statusText) this._setStatus(this._statusText.text, this._statusText.isError);
-  }
-
-  _setStatus(text, isError = false) {
-    this._statusText = text ? { text, isError } : null;
-    if (!this._status) return;
-    this._status.textContent = text || "";
-    this._status.classList.toggle("error", isError);
-    this._status.toggleAttribute("hidden", !text);
-  }
-
-  async _shop(recipe, button) {
-    button.disabled = true;
-    try {
-      const result = await this._hass.callWS({
-        type: "call_service",
-        domain: DOMAIN,
-        service: "add_recipe_to_shopping_list",
-        service_data: { recipe: recipe.uid, ingredients: recipe.missing },
-        return_response: true,
-      });
-      this._setStatus(this._t.added(recipe.title, result?.response?.added ?? 0));
-    } catch (err) {
-      this._setStatus(errorMessage(err), true);
-      button.disabled = false;
-    }
-  }
-
-  _open(uid) {
-    if (this._dialog) this._dialog.close();
-    const dialog = document.createElement("food-planning-recipe-dialog");
-    dialog.setup({
-      hass: this._hass,
-      t: this._recipeStrings,
-      uid,
-      recipes: this._recipes || [],
-      categories: this._categories,
-      onClose: () => {
-        if (this._dialog === dialog) this._dialog = null;
-      },
-    });
-    this._dialog = dialog;
-    document.body.append(dialog);
-  }
-}
-
-if (!customElements.get("food-planning-cook-card")) {
-  customElements.define("food-planning-cook-card", FoodPlanningCookCard);
-  window.customCards = window.customCards || [];
-  window.customCards.push({
-    type: "food-planning-cook-card",
-    name: "Food Planning: what can we cook",
-    description: "Recipes you can cook with what's at home, and those that are close.",
-  });
-}
-
 /*
  * Dashboard strategy: generates the whole Food Planning dashboard, so it
  * ships with (and is updated by) the integration.
@@ -3451,19 +3238,13 @@ if (!customElements.get("food-planning-cook-card")) {
 const DASHBOARD_STRINGS = {
   sv: {
     shopping: "Inköpslista",
-    pantry: "Hemma",
     recipes: "Recept",
     offers: "Erbjudanden",
-    moveHome: "Flytta inhandlat till Hemma",
-    moveHomeConfirm: "Flytta allt som är avbockat till Hemma?",
   },
   en: {
     shopping: "Shopping list",
-    pantry: "At home",
     recipes: "Recipes",
     offers: "Offers",
-    moveHome: "Move bought items home",
-    moveHomeConfirm: "Move everything ticked off to At home?",
   },
 };
 
@@ -3501,10 +3282,6 @@ class FoodPlanningDashboardStrategy extends HTMLElement {
     return {
       views: [
         view(t.shopping, "inkopslista", { type: "custom:food-planning-list-card", list: "shopping", ...lang }),
-        view(t.pantry, "hemma", [
-          { type: "custom:food-planning-list-card", list: "pantry", ...lang },
-          { type: "custom:food-planning-cook-card", ...lang },
-        ]),
         view(t.recipes, "recept", { type: "custom:food-planning-card", title: t.recipes, ...lang }),
         ...(offersEnabled(hass) ? [view(t.offers, "erbjudanden", { type: "custom:food-planning-offers-card", ...lang })] : []),
       ],
@@ -3519,6 +3296,6 @@ if (!customElements.get("ll-strategy-dashboard-food-planning")) {
     type: "food-planning",
     strategyType: "dashboard",
     name: "Food Planning",
-    description: "Shopping list, At home and recipes from the Food Planning integration.",
+    description: "Shopping list, weekly dinners and recipes from the Food Planning integration.",
   });
 }

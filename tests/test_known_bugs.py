@@ -10,7 +10,7 @@ import asyncio
 import contextlib
 import json
 
-from fp import extraction, merge, pantry_match, weekly
+from fp import extraction, merge, products, weekly
 from fp.offers import matching
 from fp.store import Recipe, ShoppingItem, WeekDinner, WeekPlan
 import pytest
@@ -130,14 +130,14 @@ def test_renamed_dinner_category_is_still_dinner(store):
 def test_item_the_ai_skipped_is_asked_about_again(hass, store, entry):
     store.lists["shopping"] = [ShoppingItem("2 vitlöksklyftor")]
     hass.services.answers = [{"names": []}]
-    asyncio.run(pantry_match.async_name_items(hass, entry, ["2 vitlöksklyftor"]))
-    assert pantry_match.unnamed_texts(store) == ["2 vitlöksklyftor"]
+    asyncio.run(products.async_name_items(hass, entry, ["2 vitlöksklyftor"]))
+    assert products.unnamed_texts(store) == ["2 vitlöksklyftor"]
 
 
 @bug("known names are cut off alphabetically at 400")
 def test_relevant_known_name_is_shown_to_the_ai(hass, store, entry):
     store.names = {f"k{i}": f"a{i:03}" for i in range(400)} | {"1 vitlök": "vitlök"}
-    asyncio.run(pantry_match.async_name_items(hass, entry, ["2 vitlöksklyftor"]))
+    asyncio.run(products.async_name_items(hass, entry, ["2 vitlöksklyftor"]))
     prompt = hass.services.calls[0]["instructions"]
     known = next(x for x in prompt.splitlines() if x.startswith("Known names:"))
     assert "vitlök" in known
@@ -147,15 +147,15 @@ def test_relevant_known_name_is_shown_to_the_ai(hass, store, entry):
 def test_finished_batch_is_saved_when_a_later_one_fails(
     hass, store, entry, monkeypatch
 ):
-    monkeypatch.setattr(pantry_match, "async_call_later", lambda *_a: lambda: None)
-    texts = [f"vara {i}" for i in range(pantry_match.BATCH_SIZE * 2)]
+    monkeypatch.setattr(products, "async_call_later", lambda *_a: lambda: None)
+    texts = [f"vara {i}" for i in range(products.BATCH_SIZE * 2)]
     store.lists["shopping"] = [ShoppingItem(t) for t in texts]
-    answer = [f"{n} | namn {n} | dairy" for n in range(1, pantry_match.BATCH_SIZE + 1)]
+    answer = [f"{n} | namn {n} | dairy" for n in range(1, products.BATCH_SIZE + 1)]
     hass.services.answers = [{"names": answer}, extraction.HomeAssistantError("down")]
-    asyncio.run(pantry_match.PantryMatcher(hass, entry)._async_run())
+    asyncio.run(products.ProductNamer(hass, entry)._async_run())
     assert len(hass.services.calls) == 2
     saved = (store._store.data or {}).get("names", {})
-    assert len(saved) == pantry_match.BATCH_SIZE
+    assert len(saved) == products.BATCH_SIZE
 
 
 @bug("a time with a unit isn't understood")

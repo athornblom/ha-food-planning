@@ -27,12 +27,12 @@ from .data import (
     FoodPlanningData,
     async_delete_recipe,
     async_mark_cooked,
+    async_shop_week,
 )
 from .images import image_url
 from .offer_lookup import OfferLookup, is_deal
 from .store import (
     ALWAYS_AVAILABLE,
-    PANTRY,
     SHOPPING,
     FoodPlanningStore,
     Recipe,
@@ -41,7 +41,6 @@ from .store import (
 
 # Offers shown per ingredient or item: the best and one alternative.
 OFFERS_PER_ITEM = 2
-MAX_REFILL = 5
 
 
 @callback
@@ -55,6 +54,8 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_set_categories)
     websocket_api.async_register_command(hass, ws_update_week)
     websocket_api.async_register_command(hass, ws_subscribe_item_offers)
+    websocket_api.async_register_command(hass, ws_week_shopping)
+    websocket_api.async_register_command(hass, ws_set_staple)
 
 
 def _loaded_entry(hass: HomeAssistant) -> FoodPlanningConfigEntry | None:
@@ -115,26 +116,11 @@ def _offers_json(
 def _recipe_json(
     store: FoodPlanningStore, recipe: Recipe, lookup: OfferLookup | None = None
 ) -> dict[str, Any]:
-    open_count, _bought = store.recipe_shopping_status(recipe)
-    missing = (
-        None
-        if recipe.missing is None
-        else [
-            recipe.ingredients[i] for i in recipe.missing if i < len(recipe.ingredients)
-        ]
-    )
-    if missing is None:
-        status = None
-    elif missing:
-        status = "missing"
-    else:
-        status = "ready"
     return {
-        # "ready": everything is at home; "missing": see "missing";
-        # None: not checked yet. "on_list": items still to buy for it.
-        "status": status,
-        "missing": missing,
-        "on_list": open_count,
+        # Items still to buy for it.
+        "on_list": store.recipe_open_items(recipe),
+        # Ingredients not preselected when shopping: always at home.
+        "staples": [i for i in recipe.ingredients if store.is_staple(i)],
         "uid": recipe.uid,
         "title": recipe.title,
         "servings": recipe.servings,
@@ -270,7 +256,11 @@ async def ws_update_recipe(
 
 
 @websocket_api.websocket_command(
-    {vol.Required("type"): f"{DOMAIN}/recipes/cooked", vol.Required("uid"): str}
+    {
+        vol.Required("type"): f"{DOMAIN}/recipes/cooked",
+        vol.Required("uid"): str,
+        vol.Optional("undo", default=False): bool,
+    }
 )
 @websocket_api.async_response
 async def ws_mark_cooked(
@@ -278,8 +268,7 @@ async def ws_mark_cooked(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Mark a recipe as cooked: clear "ready to cook", tick it off the
-    week, update the pantry."""
+    """Mark a recipe as cooked and tick it off the week, or undo that."""
     entry = _loaded_entry(hass)
     if entry is None:
         connection.send_error(msg["id"], "not_loaded", "Food Planning is not loaded")
@@ -288,7 +277,11 @@ async def ws_mark_cooked(
     if recipe is None:
         connection.send_error(msg["id"], "not_found", "Recipe not found")
         return
-    await async_mark_cooked(hass, entry, recipe)
+    if msg["undo"]:
+        entry.runtime_data.store.unmark_cooked(recipe)
+        await entry.runtime_data.store.async_save()
+    else:
+        await async_mark_cooked(hass, entry, recipe)
     connection.send_result(msg["id"])
 
 
@@ -374,6 +367,8 @@ async def ws_set_categories(
             ["plan", "swap", "remove", "pin", "unpin", "add", "shop"]
         ),
         vol.Optional("uid"): str,
+        # For "shop": the rows to buy (see week/shopping).
+        vol.Optional("products"): [str],
     }
 )
 @websocket_api.async_response
@@ -403,9 +398,9 @@ async def ws_update_week(
         connection.send_result(msg["id"], {"added": planner.last_added})
         return
     if action == "shop":
-        added = planner.add_to_shopping()
-        data.mergers[SHOPPING].async_schedule(item.uid for item in added)
-        result["added"] = len(added)
+        added = await async_shop_week(entry, msg.get("products"))
+        connection.send_result(msg["id"], {"added": added})
+        return
     elif action == "add":
         if (recipe := data.store.get_recipe(key)) is None:
             connection.send_error(msg["id"], "not_found", "Recipe not found")
@@ -422,6 +417,45 @@ async def ws_update_week(
     connection.send_result(msg["id"], result)
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/week/shopping"})
+@callback
+def ws_week_shopping(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """What the week's dinners need, for the "have this already?" check."""
+    if (entry := _loaded_entry(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Food Planning is not loaded")
+        return
+    connection.send_result(
+        msg["id"], {"rows": entry.runtime_data.planner.shopping_rows()}
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/staples/set",
+        vol.Required("product"): vol.All(str, vol.Strip, vol.Length(min=1)),
+        vol.Required("staple"): bool,
+    }
+)
+@websocket_api.async_response
+async def ws_set_staple(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Remember (or forget) that the household always has a product."""
+    if (entry := _loaded_entry(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Food Planning is not loaded")
+        return
+    store = entry.runtime_data.store
+    store.set_staple(msg["product"], msg["staple"])
+    await store.async_save()
+    connection.send_result(msg["id"])
+
+
 @websocket_api.websocket_command(
     {vol.Required("type"): f"{DOMAIN}/offers/items/subscribe"}
 )
@@ -431,11 +465,8 @@ def ws_subscribe_item_offers(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Offers for the shopping list and At home items, for the list cards.
-
-    "items" maps an item's text (see name_key) to its offers. "refill"
-    lists At home items with a real discount, best first.
-    """
+    """Offers for the shopping list's items. "items" maps an item's text
+    (see name_key) to its offers."""
     if not hass.config_entries.async_entries(DOMAIN):
         connection.send_error(msg["id"], "not_loaded", "Food Planning is not set up")
         return
@@ -446,25 +477,19 @@ def ws_subscribe_item_offers(
             return
         store, lookup = data.store, data.offers
         items: dict[str, list[dict[str, Any]]] = {}
-        refill: list[dict[str, Any]] = []
         if lookup is not None:
-            for list_name in (SHOPPING, PANTRY):
-                for item in store.open_items(list_name):
-                    key = name_key(item.summary)
-                    if key in items:
-                        continue
-                    if offers := _offers_json(store, lookup, item.summary):
-                        items[key] = offers
-                        if list_name == PANTRY and offers[0]["deal"]:
-                            refill.append({"summary": item.summary, "offer": offers[0]})
-            refill.sort(key=lambda r: -(r["offer"]["discount_percent"] or 0))
+            for item in store.open_items(SHOPPING):
+                key = name_key(item.summary)
+                if key not in items and (
+                    offers := _offers_json(store, lookup, item.summary)
+                ):
+                    items[key] = offers
         connection.send_message(
             websocket_api.event_message(
                 msg["id"],
                 {
                     "enabled": lookup is not None,
                     "items": items,
-                    "refill": refill[:MAX_REFILL],
                 },
             )
         )

@@ -14,18 +14,15 @@ from homeassistant.exceptions import HomeAssistantError
 from .const import (
     CONF_AI_TASK_ENTITY,
     CONF_LANGUAGE,
-    CONF_UPDATE_PANTRY,
     DEFAULT_LANGUAGE,
-    DEFAULT_UPDATE_PANTRY,
     DOMAIN,
 )
 from .extraction import RecipeSource, async_extract_recipe, async_fetch_source
 from .images import async_delete_image, async_save_image
 from .merge import ListMerger
 from .offer_lookup import OfferLookup
-from .pantry import async_consume_recipe
-from .pantry_match import PantryMatcher
-from .store import PANTRY, SHOPPING, FoodPlanningStore, Recipe
+from .products import ProductNamer
+from .store import SHOPPING, FoodPlanningStore, Recipe
 from .timers import TimerManager
 from .weekly import EVENT_COOKED, WeeklyPlanner
 
@@ -39,10 +36,10 @@ class FoodPlanningData:
     """Everything the integration's entity, services and API share."""
 
     store: FoodPlanningStore
-    # One per list (SHOPPING, PANTRY): merges duplicates after additions.
+    # By list: merges duplicates after additions.
     mergers: dict[str, ListMerger]
-    # Re-checks which recipe ingredients are missing at home.
-    matcher: PantryMatcher
+    # Gives new ingredients and items a product name.
+    namer: ProductNamer
     # Cooking timers.
     timers: TimerManager
     # Veckans middagar.
@@ -117,30 +114,33 @@ def async_add_recipe_to_shopping(
     entry: FoodPlanningConfigEntry,
     recipe: Recipe,
     *,
-    only_missing: bool = False,
     ingredients: list[str] | None = None,
 ) -> int:
-    """Add a recipe's ingredients (or only those missing at home).
+    """Add a recipe's ingredients, or a choice of them.
 
     Schedules a duplicate merge. The caller saves the store. Returns the
     number of items added.
     """
     data = entry.runtime_data
-    added = data.store.add_recipe_to_shopping(
-        recipe, only_missing=only_missing, ingredients=ingredients
-    )
+    added = data.store.add_recipe_to_shopping(recipe, ingredients=ingredients)
     data.mergers[SHOPPING].async_schedule(item.uid for item in added)
     return len(added)
 
 
-async def async_move_bought_to_pantry(entry: FoodPlanningConfigEntry) -> int:
-    """Move ticked-off shopping items to the pantry. Returns how many moved."""
+async def async_shop_week(
+    entry: FoodPlanningConfigEntry, products: list[str] | None = None
+) -> int:
+    """Put the week's ingredients on the shopping list.
+
+    products are the rows the user ticked (see WeeklyPlanner.shopping_rows);
+    without a choice, everything but staples and what's already on the list.
+    Returns the number of items added.
+    """
     data = entry.runtime_data
-    moved = data.store.move_bought_to_pantry()
-    if moved:
-        await data.store.async_save()
-        data.mergers[PANTRY].async_schedule(item.uid for item in moved)
-    return len(moved)
+    added = data.planner.add_to_shopping(products)
+    data.mergers[SHOPPING].async_schedule(item.uid for item in added)
+    await data.store.async_save()
+    return len(added)
 
 
 async def async_delete_recipe(
@@ -159,17 +159,11 @@ async def async_delete_recipe(
 async def async_mark_cooked(
     hass: HomeAssistant, entry: FoodPlanningConfigEntry, recipe: Recipe
 ) -> None:
-    """Remember a cooked recipe, tick it off the week, update At home."""
+    """Remember a cooked recipe and tick it off the week."""
     data = entry.runtime_data
     data.store.mark_cooked(recipe)
     await data.store.async_save()
     data.planner.fire(EVENT_COOKED, {"recipe": recipe.title, "uid": recipe.uid})
-    if entry.options.get(CONF_UPDATE_PANTRY, DEFAULT_UPDATE_PANTRY):
-        entry.async_create_background_task(
-            hass,
-            async_consume_recipe(hass, entry, recipe),
-            "food_planning pantry update",
-        )
 
 
 def async_add_hooked_entities(

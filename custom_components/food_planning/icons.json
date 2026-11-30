@@ -3,9 +3,6 @@
     "todo": {
       "shopping_list": {
         "default": "mdi:cart"
-      },
-      "pantry": {
-        "default": "mdi:fridge-outline"
       }
     },
     "event": {
@@ -41,9 +38,6 @@
       },
       "recipes": {
         "default": "mdi:book-open-variant"
-      },
-      "ready_recipes": {
-        "default": "mdi:chef-hat"
       },
       "last_cooked": {
         "default": "mdi:pot-steam"
@@ -88,9 +82,6 @@
     },
     "add_recipe_to_shopping_list": {
       "service": "mdi:cart-plus"
-    },
-    "move_bought_to_pantry": {
-      "service": "mdi:home-import-outline"
     },
     "start_timer": {
       "service": "mdi:timer-play-outline"
