@@ -27,9 +27,11 @@ export class FoodPlanningDashboardStrategy extends HTMLElement {
     });
     return {
       views: [
-        view(t.week, "veckan", { type: "custom:food-planning-week-card", ...lang }),
+        view(t.recipes, "recept", [
+          { type: "custom:food-planning-kitchen-card", ...lang },
+          { type: "custom:food-planning-card", title: t.recipes, ...lang },
+        ]),
         view(t.shopping, "inkopslista", { type: "custom:food-planning-list-card", list: "shopping", ...lang }),
-        view(t.recipes, "recept", { type: "custom:food-planning-card", title: t.recipes, ...lang }),
         ...(offersEnabled(hass) ? [view(t.offers, "erbjudanden", { type: "custom:food-planning-offers-card", ...lang })] : []),
       ],
     };

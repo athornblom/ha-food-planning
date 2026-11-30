@@ -41,9 +41,9 @@ from .sources.images import (
     ensure_images_dir,
 )
 from .store import PANTRY_BACKUP_KEY, FoodPlanningStore
+from .suggestions import Suggestions
 from .timers import TimerManager
 from .websocket import async_setup_websocket
-from .weekly import WeeklyPlanner
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.EVENT, Platform.SENSOR, Platform.TODO]
 
@@ -89,7 +89,7 @@ async def async_setup_entry(
     timers = TimerManager(hass)
     await timers.async_load()
     entry.async_on_unload(timers.async_stop)
-    planner = WeeklyPlanner(hass, entry)
+    planner = Suggestions(hass, entry)
     entry.async_on_unload(planner.async_stop)
     entry.runtime_data = FoodPlanningData(
         store=store, namer=namer, timers=timers, planner=planner

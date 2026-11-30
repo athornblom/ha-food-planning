@@ -190,17 +190,15 @@ def test_set_up_use_reload_and_unload(tmp_path):
         )
         assert hass.states.get("todo.food_planning_shopping_list").state == "3"
 
-        result = await client.call(
-            type="food_planning/week/update", action="add", uid="r1"
-        )
-        assert result["success"]
-        assert hass.states.get("sensor.food_planning_dinner_tonight").state == (
-            "Köttfärssås"
-        )
+        # What 0.16 had put on the list is a meal now.
+        assert data["kitchen"]["on_list"][0]["title"] == "Köttfärssås"
 
-        # "Have this already?": untick one, mark one as always at home.
+        def tonight():
+            return hass.states.get("sensor.food_planning_dinner_tonight").state
+
+        # Shop for it: "have this already?", untick one, always have one.
         async def rows():
-            result = await client.call(type="food_planning/week/shopping")
+            result = await client.call(type="food_planning/meals/rows", recipes=["r1"])
             return {r["key"]: r for r in result["result"]["rows"]}
 
         before = await rows()
@@ -210,36 +208,64 @@ def test_set_up_use_reload_and_unload(tmp_path):
             "400 g krossade tomater",
             "salt",
         ]
-        assert before["köttfärs"]["on_list"]
         assert before["salt"]["staple"]
         result = await client.call(
             type="food_planning/staples/set", product="1 gul lök", staple=True
         )
         assert result["success"]
         assert (await rows())["1 gul lök"]["staple"]
-        assert hass.states.get("sensor.food_planning_week_to_buy").state == "1"
         result = await client.call(
-            type="food_planning/week/update",
-            action="shop",
-            products=["400 g krossade tomater"],
+            type="food_planning/meals/shop",
+            recipes=["r1"],
+            products=["köttfärs", "400 g krossade tomater"],
+        )
+        assert result["result"] == {"added": 2}
+        assert hass.states.get("sensor.food_planning_week_to_buy").state == "2"
+        assert tonight() == "unknown"
+
+        # Tick it off, as in the app or by voice: it's bought.
+        for item in ("500 g köttfärs", "400 g krossade tomater"):
+            await hass.services.async_call(
+                "todo",
+                "update_item",
+                {
+                    "entity_id": "todo.food_planning_shopping_list",
+                    "item": item,
+                    "status": "completed",
+                },
+                blocking=True,
+            )
+        assert hass.states.get("sensor.food_planning_weekly_dinners").state == "1"
+        assert tonight() == "Köttfärssås"
+        # Rensa korgen.
+        await hass.services.async_call(
+            "todo",
+            "remove_completed_items",
+            {"entity_id": "todo.food_planning_shopping_list"},
+            blocking=True,
+        )
+        assert tonight() == "Köttfärssås"
+
+        # Cooked, and undone.
+        for undo, expected in ((False, "unknown"), (True, "Köttfärssås")):
+            result = await client.call(
+                type="food_planning/recipes/cooked", uid="r1", undo=undo
+            )
+            assert result["success"]
+            assert tonight() == expected
+
+        # Bought is bought after a restart too.
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        assert tonight() == "Köttfärssås"
+        result = await client.call(type="food_planning/meals/remove", uid="r1")
+        assert result["success"]
+        assert tonight() == "unknown"
+        result = await client.call(
+            type="food_planning/suggestions/update", action="plan"
         )
         assert result["result"] == {"added": 1}
-        assert (await rows())["400 g krossade tomater"]["on_list"]
-
-        result = await client.call(type="food_planning/recipes/cooked", uid="r1")
-        assert result["success"]
-        assert hass.states.get("sensor.food_planning_last_cooked").attributes[
-            "title"
-        ] == ("Köttfärssås")
-
-        result = await client.call(
-            type="food_planning/recipes/cooked", uid="r1", undo=True
-        )
-        assert result["success"]
-        assert (
-            hass.states.get("sensor.food_planning_dinner_tonight").state
-            == "Köttfärssås"
-        )
+        for service in ("add_to_week", "remove_from_week"):
+            assert not hass.services.has_service("food_planning", service)
 
         assert await hass.config_entries.async_reload(entry.entry_id)
         assert hass.states.get("sensor.food_planning_recipes").state == "2"
@@ -297,9 +323,8 @@ def test_import_and_shop_with_one_ai_call(tmp_path):
                 {"entity_id": "todo.food_planning_shopping_list", "item": item},
                 blocking=True,
             )
-        for action in ("plan", "shop"):
-            result = await client.call(type="food_planning/week/update", action=action)
-            assert result["success"]
+        for service in ("plan_week", "add_week_to_shopping_list"):
+            await hass.services.async_call("food_planning", service, {}, blocking=True)
         await hass.services.async_call(
             "food_planning", "mark_cooked", {"recipe": "Tacos"}, blocking=True
         )

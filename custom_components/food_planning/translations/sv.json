@@ -44,8 +44,8 @@
         },
         "sections": {
           "weekly": {
-            "name": "Veckans middagar",
-            "description": "Ett löst urval middagar från era sparade recept. Inget läggs på en viss dag, och fästa eller tillagda middagar byts aldrig ut.",
+            "name": "Förslag till veckan",
+            "description": "Förslag på middagar från dina egna recept, varje vecka.",
             "data": {
               "weekly_dinners": "Föreslå middagar varje vecka",
               "weekly_day": "Dag",
@@ -136,13 +136,13 @@
         "name": "Senast lagad"
       },
       "weekly_dinners": {
-        "name": "Veckans middagar"
+        "name": "Inhandlade middagar"
       },
       "dinner_tonight": {
         "name": "Förslag ikväll"
       },
       "week_to_buy": {
-        "name": "Att handla till veckan"
+        "name": "Kvar att handla till recept"
       },
       "offer_matches": {
         "name": "Extrapris på era varor"
@@ -187,7 +187,7 @@
     },
     "add_recipe_to_shopping_list": {
       "name": "Lägg recept i inköpslistan",
-      "description": "Lägger till ett recepts ingredienser i inköpslistan, utom det som redan finns där och det ni alltid har hemma.",
+      "description": "Handlar till ett recept: lägger ingredienserna i inköpslistan, utom det ni alltid har hemma.",
       "fields": {
         "recipe": {
           "name": "Recept",
@@ -263,7 +263,7 @@
     },
     "mark_cooked": {
       "name": "Markera recept som lagat",
-      "description": "Kommer ihåg att receptet lagades och bockar av det i veckans middagar.",
+      "description": "Kommer ihåg att receptet lagades och tar bort det från Inhandlat.",
       "fields": {
         "recipe": {
           "name": "Recept",
@@ -283,31 +283,11 @@
     },
     "get_weekly_dinners": {
       "name": "Hämta veckans middagar",
-      "description": "Returnerar veckans middagar med motiveringar och erbjudanden."
-    },
-    "add_to_week": {
-      "name": "Lägg i veckan",
-      "description": "Lägger till ett recept bland veckans middagar. Det ligger kvar tills det är lagat.",
-      "fields": {
-        "recipe": {
-          "name": "Recept",
-          "description": "Receptets namn eller ID."
-        }
-      }
-    },
-    "remove_from_week": {
-      "name": "Ta bort från veckan",
-      "description": "Tar bort en middag; den föreslås inte igen den här veckan.",
-      "fields": {
-        "recipe": {
-          "name": "Recept",
-          "description": "Receptets namn eller ID, eller en idés namn."
-        }
-      }
+      "description": "Returnerar vad som är inhandlat, vad som är på listan och veckans förslag."
     },
     "add_week_to_shopping_list": {
       "name": "Handla till veckan",
-      "description": "Lägger ingredienserna till veckans olagade middagar i inköpslistan, utom det ni alltid har hemma."
+      "description": "Handlar till veckans alla förslag, utom det ni alltid har hemma."
     },
     "get_offers": {
       "name": "Hämta erbjudanden",

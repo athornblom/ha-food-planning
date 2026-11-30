@@ -1,7 +1,7 @@
-/* Shared base of the recipe and week cards. */
+/* Shared base of the recipe and kitchen cards. */
 import { DOMAIN } from "./strings.js";
 
-/** What the recipe and week cards share: the recipes, and opening one. */
+/** What the recipe and kitchen cards share: the recipes, and opening one. */
 export class RecipesElement extends HTMLElement {
   constructor() {
     super();
@@ -9,7 +9,7 @@ export class RecipesElement extends HTMLElement {
     this._recipes = null;
     this._categories = [];
     this._categoryDescriptions = {};
-    this._week = null;
+    this._kitchen = null;
     this._unsub = null;
     this._subscribing = false;
     this._failedAt = 0;
@@ -43,13 +43,13 @@ export class RecipesElement extends HTMLElement {
       this._unsub = await this._hass.connection.subscribeMessage(
         (msg) => {
           this._recipes = msg.recipes;
-          this._week = msg.week || null;
+          this._kitchen = msg.kitchen || null;
           this._weeklyEnabled = Boolean(msg.weekly_enabled);
           this._offersEnabled = Boolean(msg.offers_enabled);
           this._categories = msg.categories || [];
           this._categoryDescriptions = msg.category_descriptions || {};
           this._changed();
-          if (this._dialog) this._dialog.update(this._recipes, this._categories, this._weekInfo());
+          if (this._dialog) this._dialog.update(this._recipes, this._categories, this._offersEnabled);
         },
         { type: `${DOMAIN}/recipes/subscribe` }
       );
@@ -69,12 +69,11 @@ export class RecipesElement extends HTMLElement {
     this._status.toggleAttribute("hidden", !text);
   }
 
-  _weekInfo() {
-    return {
-      enabled: this._weeklyEnabled,
-      offers: this._offersEnabled,
-      uids: new Set((this._week?.dinners || []).filter((d) => !d.cooked).map((d) => d.recipe_uid)),
-    };
+  /** "Have this already?", then what's still ticked goes on the list. */
+  _shop(recipes) {
+    const check = document.createElement("food-planning-shop-check");
+    check.setup({ hass: this._hass, t: this._t, recipes, onAdded: (n) => this._setStatus(this._t.shopped(n)) });
+    document.body.append(check);
   }
 
   _open(uid) {
@@ -86,7 +85,7 @@ export class RecipesElement extends HTMLElement {
       uid,
       recipes: this._recipes || [],
       categories: this._categories,
-      week: this._weekInfo(),
+      offers: this._offersEnabled,
       onClose: () => {
         if (this._dialog === dialog) this._dialog = null;
       },

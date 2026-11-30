@@ -20,7 +20,7 @@ for _name, _path in (("fp", ROOT), ("fp.offers", ROOT / "offers")):
     _package.__path__ = [str(_path)]
     sys.modules[_name] = _package
 
-from fp import store as store_module, weekly  # noqa: E402
+from fp import store as store_module, suggestions  # noqa: E402
 
 
 class FakeStorage:
@@ -90,8 +90,8 @@ def clock(monkeypatch):
     def set_time(*args):
         now = datetime(*args, tzinfo=UTC)
         for name in ("now", "utcnow"):
-            monkeypatch.setattr(weekly.dt_util, name, lambda: now)
-        monkeypatch.setattr(weekly.dt_util, "as_local", lambda value: value)
+            monkeypatch.setattr(suggestions.dt_util, name, lambda: now)
+        monkeypatch.setattr(suggestions.dt_util, "as_local", lambda value: value)
 
     set_time(2026, 11, 24, 12)
     return set_time
@@ -99,4 +99,4 @@ def clock(monkeypatch):
 
 @pytest.fixture
 def planner(hass, entry, clock):
-    return weekly.WeeklyPlanner(hass, entry)
+    return suggestions.Suggestions(hass, entry)

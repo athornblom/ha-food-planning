@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.util import dt as dt_util
 
 from ..ai.answers import parse_named
 from ..ai.extract import async_extract_recipe
@@ -16,8 +17,8 @@ from ..domain.sections import SECTIONS
 from ..sources.images import async_delete_image, async_save_image
 from ..sources.page import RecipeSource, async_fetch_source
 from ..store import FoodPlanningStore
-from ..weekly import EVENT_COOKED
-from .shopping import async_add_recipe_to_shopping
+from ..suggestions import EVENT_COOKED
+from .shopping import async_shop
 
 if TYPE_CHECKING:
     from ..data import FoodPlanningConfigEntry
@@ -82,7 +83,7 @@ async def async_import_recipe(
     data = entry.runtime_data
     data.store.add_recipe(recipe)
     if add_to_shopping_list:
-        async_add_recipe_to_shopping(entry, recipe)
+        await async_shop(entry, [recipe])
     await data.store.async_save()
     return recipe, True
 
@@ -119,9 +120,9 @@ async def async_delete_recipe(
 async def async_mark_cooked(
     hass: HomeAssistant, entry: FoodPlanningConfigEntry, recipe: Recipe
 ) -> None:
-    """Remember a cooked recipe and tick it off the week."""
+    """Remember a cooked recipe, and end its meal."""
     data = entry.runtime_data
-    recorded = data.store.mark_cooked(recipe)
+    recorded = data.store.mark_cooked(recipe, dt_util.now())
     await data.store.async_save()
     if recorded:
         data.planner.fire(EVENT_COOKED, {"recipe": recipe.title, "uid": recipe.uid})

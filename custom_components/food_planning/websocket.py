@@ -15,7 +15,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
 from .actions.recipes import async_delete_recipe, async_mark_cooked
-from .actions.shopping import async_shop_week
+from .actions.shopping import async_shop
 from .ai.categorize import async_categorize_recipes
 from .const import (
     CONF_ADMIN_ONLY,
@@ -44,9 +44,11 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_mark_cooked)
     websocket_api.async_register_command(hass, ws_subscribe_timers)
     websocket_api.async_register_command(hass, ws_set_categories)
-    websocket_api.async_register_command(hass, ws_update_week)
+    websocket_api.async_register_command(hass, ws_update_suggestions)
     websocket_api.async_register_command(hass, ws_subscribe_item_offers)
-    websocket_api.async_register_command(hass, ws_week_shopping)
+    websocket_api.async_register_command(hass, ws_shopping_rows)
+    websocket_api.async_register_command(hass, ws_shop)
+    websocket_api.async_register_command(hass, ws_remove_meal)
     websocket_api.async_register_command(hass, ws_set_staple)
 
 
@@ -94,14 +96,20 @@ def _offers_json(
     return [hit.as_json() | {"deal": is_deal(hit, lookup.min_discount)} for hit in hits]
 
 
+def _meal_json(store: FoodPlanningStore, recipe: Recipe) -> dict[str, Any] | None:
+    if (meal := store.meal_for(recipe.uid)) is None:
+        return None
+    bought, count = store.progress(meal)
+    state = "on_list" if meal.ready_at is None else "ready"
+    return {"state": state, "bought": bought, "count": count}
+
+
 def _recipe_json(
     store: FoodPlanningStore, recipe: Recipe, lookup: OfferLookup | None = None
 ) -> dict[str, Any]:
     return {
-        # Items still to buy for it.
-        "on_list": store.recipe_open_items(recipe),
-        # Ingredients not preselected when shopping: always at home.
-        "staples": [i for i in recipe.ingredients if store.is_staple(i)],
+        # Shopped for: "ready", or "on_list" and how far. None if not.
+        "meal": _meal_json(store, recipe),
         "uid": recipe.uid,
         "title": recipe.title,
         "servings": recipe.servings,
@@ -149,7 +157,7 @@ def ws_subscribe_recipes(
         lookup = data.offers
         payload = {
             "recipes": [_recipe_json(store, r, lookup) for r in store.recipes],
-            "week": data.planner.as_json() if data.planner.enabled else None,
+            "kitchen": data.planner.as_json(),
             "weekly_enabled": data.planner.enabled,
             "offers_enabled": lookup is not None,
             "categories": store.categories,
@@ -250,7 +258,7 @@ async def ws_mark_cooked(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Mark a recipe as cooked and tick it off the week, or undo that."""
+    """Mark a recipe as cooked, or undo that."""
     entry = loaded_entry(hass)
     if entry is None:
         connection.send_error(msg["id"], "not_loaded", "Food Planning is not loaded")
@@ -260,7 +268,7 @@ async def ws_mark_cooked(
         connection.send_error(msg["id"], "not_found", "Recipe not found")
         return
     if msg["undo"]:
-        entry.runtime_data.store.unmark_cooked(recipe)
+        entry.runtime_data.store.unmark_cooked(recipe, dt_util.now())
         await entry.runtime_data.store.async_save()
     else:
         await async_mark_cooked(hass, entry, recipe)
@@ -344,71 +352,102 @@ async def ws_set_categories(
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): f"{DOMAIN}/week/update",
-        vol.Required("action"): vol.In(
-            ["plan", "swap", "remove", "pin", "unpin", "add", "shop"]
-        ),
-        vol.Optional("uid"): str,
-        # For "shop": the rows to buy (see week/shopping).
-        vol.Optional("products"): [str],
+        vol.Required("type"): f"{DOMAIN}/suggestions/update",
+        vol.Required("action"): vol.In(["plan", "swap", "remove"]),
+        vol.Optional("uid", default=""): str,
     }
 )
 @websocket_api.async_response
-async def ws_update_week(
+async def ws_update_suggestions(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Change Veckans middagar: everything the user does on the plan.
-
-    "uid" is a recipe uid, or an idea's title for swap and remove.
-    """
-    entry = loaded_entry(hass)
-    if entry is None:
-        connection.send_error(msg["id"], "not_loaded", "Food Planning is not loaded")
-        return
-    data = entry.runtime_data
-    planner = data.planner
-    action, key = msg["action"], msg.get("uid", "")
-    result: dict[str, Any] = {}
-    if action == "plan":
-        await planner.async_plan()
-        connection.send_result(msg["id"], {"added": planner.last_added})
-        return
-    if action == "shop":
-        added = await async_shop_week(entry, msg.get("products"))
-        connection.send_result(msg["id"], {"added": added})
-        return
-    elif action == "add":
-        if (recipe := data.store.get_recipe(key)) is None:
-            connection.send_error(msg["id"], "not_found", "Recipe not found")
-            return
-        planner.add(recipe)
-    elif action == "remove":
-        planner.remove(key)
-    elif action == "swap":
-        new = planner.swap(key)
-        result["recipe_uid"] = new.recipe_uid if new else None
-    else:
-        planner.pin(key, action == "pin")
-    await data.store.async_save()
-    connection.send_result(msg["id"], result)
-
-
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/week/shopping"})
-@callback
-def ws_week_shopping(
-    hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
-    msg: dict[str, Any],
-) -> None:
-    """What the week's dinners need, for the "have this already?" check."""
+    """Make new suggestions, or change one."""
     if (entry := loaded_entry(hass)) is None:
         connection.send_error(msg["id"], "not_loaded", "Food Planning is not loaded")
         return
-    connection.send_result(
-        msg["id"], {"rows": entry.runtime_data.planner.shopping_rows()}
-    )
+    planner = entry.runtime_data.planner
+    if msg["action"] == "plan":
+        await planner.async_plan()
+        connection.send_result(msg["id"], {"added": planner.last_added})
+        return
+    if msg["action"] == "swap":
+        planner.swap(msg["uid"])
+    else:
+        planner.remove(msg["uid"])
+    await entry.runtime_data.store.async_save()
+    connection.send_result(msg["id"])
+
+
+def _recipes(store: FoodPlanningStore, uids: list[str]) -> list[Recipe]:
+    return [r for uid in uids if (r := store.get_recipe(uid))]
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/meals/rows",
+        vol.Required("recipes"): [str],
+    }
+)
+@callback
+def ws_shopping_rows(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """What recipes need, for the "have this already?" check."""
+    if (entry := loaded_entry(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Food Planning is not loaded")
+        return
+    store = entry.runtime_data.store
+    rows = store.shopping_rows(_recipes(store, msg["recipes"]))
+    connection.send_result(msg["id"], {"rows": rows})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/meals/shop",
+        vol.Required("recipes"): vol.All([str], vol.Length(min=1)),
+        # The rows to buy. Empty: everything is at home.
+        vol.Required("products"): [str],
+    }
+)
+@websocket_api.async_response
+async def ws_shop(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Shop for recipes."""
+    if (entry := loaded_entry(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Food Planning is not loaded")
+        return
+    recipes = _recipes(entry.runtime_data.store, msg["recipes"])
+    if not recipes:
+        connection.send_error(msg["id"], "not_found", "Recipe not found")
+        return
+    added = await async_shop(entry, recipes, products=msg["products"])
+    connection.send_result(msg["id"], {"added": added})
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/meals/remove", vol.Required("uid"): str}
+)
+@websocket_api.async_response
+async def ws_remove_meal(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Take a recipe out of what's bought or on the list, without cooking it."""
+    if (entry := loaded_entry(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Food Planning is not loaded")
+        return
+    store = entry.runtime_data.store
+    store.cancel(msg["uid"])
+    await store.async_save()
+    connection.send_result(msg["id"])
 
 
 @websocket_api.websocket_command(

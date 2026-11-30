@@ -4,45 +4,41 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ..const import CONF_MERGE_SHOPPING, DEFAULT_MERGE_SHOPPING
+from homeassistant.util import dt as dt_util
+
+from ..const import (
+    CONF_MERGE_SHOPPING,
+    CONF_SORT_SHOPPING,
+    DEFAULT_MERGE_SHOPPING,
+    DEFAULT_SORT_SHOPPING,
+)
 from ..domain.models import Recipe
 
 if TYPE_CHECKING:
     from ..data import FoodPlanningConfigEntry
 
 
-def merges(entry: FoodPlanningConfigEntry) -> bool:
-    """Whether the same product is added up on the shopping list."""
-    return bool(entry.options.get(CONF_MERGE_SHOPPING, DEFAULT_MERGE_SHOPPING))
-
-
-def async_add_recipe_to_shopping(
+async def async_shop(
     entry: FoodPlanningConfigEntry,
-    recipe: Recipe,
+    recipes: list[Recipe],
     *,
+    products: list[str] | None = None,
     ingredients: list[str] | None = None,
 ) -> int:
-    """Add a recipe's ingredients, or a choice of them.
+    """Shop for recipes: put their ingredients on the list.
 
-    The caller saves the store. Returns the number of items added or changed.
+    products are the rows the user ticked (see Meals.shopping_rows), and
+    ingredients a choice by exact text, for one recipe. Without either, all
+    but staples. Returns how many ingredients went on the list.
     """
-    data = entry.runtime_data
-    added = data.store.add_recipe_to_shopping(
-        recipe, ingredients=ingredients, merge=merges(entry)
-    )
-    return len(added)
-
-
-async def async_shop_week(
-    entry: FoodPlanningConfigEntry, products: list[str] | None = None
-) -> int:
-    """Put the week's ingredients on the shopping list.
-
-    products are the rows the user ticked (see WeeklyPlanner.shopping_rows);
-    without a choice, everything but staples and what's already on the list.
-    Returns the number of items added.
-    """
-    data = entry.runtime_data
-    added = data.planner.add_to_shopping(products, merge=merges(entry))
-    await data.store.async_save()
-    return len(added)
+    store = entry.runtime_data.store
+    now = dt_util.now()
+    merge = bool(entry.options.get(CONF_MERGE_SHOPPING, DEFAULT_MERGE_SHOPPING))
+    if ingredients is not None:
+        added = store.shop_ingredients(recipes[0], ingredients, now, merge=merge)
+    else:
+        added = store.shop(recipes, now, products=products, merge=merge)
+    if entry.options.get(CONF_SORT_SHOPPING, DEFAULT_SORT_SHOPPING):
+        store.sort_shopping()
+    await store.async_save()
+    return added

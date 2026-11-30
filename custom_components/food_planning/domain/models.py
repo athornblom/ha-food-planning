@@ -78,53 +78,66 @@ class ShoppingItem:
     # used to tell when everything for a recipe has been bought.
     description: str | None = None
     recipe_uids: list[str] = field(default_factory=list)
-    # Recipe uid -> its ingredients in this item, so adding the recipe again
-    # doesn't add them twice.
+    # Meal uid -> its ingredients in this item, so they can be taken off again.
     # What was there before anything was added to it has the key "".
     sources: dict[str, list[str]] = field(default_factory=dict)
     # The text the sources were added up to. If it's not the item's text any
     # more, the user has changed it, and it's theirs.
     added_up: str | None = None
+    # Written by hand, and enough for these meals: they wait for it.
+    waiting: list[str] = field(default_factory=list)
     uid: str = field(default_factory=_new_uid)
 
 
 @dataclass
-class WeekDinner:
-    """A dinner in the week's plan: a saved recipe, or a new idea."""
+class Meal:
+    """A recipe that has been shopped for (see meals.py)."""
 
-    recipe_uid: str | None = None
-    # Only for ideas (no saved recipe): what to search for.
-    title: str | None = None
-    reason: str | None = None
-    # Kept when the plan is made again: pinned by the user, or added by
-    # them. rolled_over: kept from last week.
-    pinned: bool = False
-    added: bool = False
-    rolled_over: bool = False
+    recipe_uid: str
+    # The ingredients that went on the list. Empty: everything was at home.
+    texts: list[str] = field(default_factory=list)
+    # How many items written by hand it also waits for.
+    waits: int = 0
+    # Something has been ticked off, so it wasn't just deleted from the list.
+    ticked: bool = False
+    # Since when everything is bought.
+    ready_at: str | None = None
     cooked_at: str | None = None
-    # Ingredients put on the shopping list for this dinner, and those the user
-    # said they have. Neither is asked about again.
-    shopped: list[str] = field(default_factory=list)
-    have: list[str] = field(default_factory=list)
+    # Taken off the list when it was cooked, for undoing that.
+    taken: list[str] = field(default_factory=list)
+    created: str = ""
+    uid: str = field(default_factory=_new_uid)
+
+
+@dataclass
+class Suggestion:
+    """A recipe suggested for the week."""
+
+    recipe_uid: str
+    reason: str | None = None
 
 
 @dataclass
 class WeekPlan:
-    """Dinner suggestions for one week. Not a schedule: no days."""
+    """Dinner suggestions for one week."""
 
     week: str = ""
     created: str | None = None
-    dinners: list[WeekDinner] = field(default_factory=list)
+    dinners: list[Suggestion] = field(default_factory=list)
     # Recipes the user removed this week; not suggested again until next.
     removed: list[str] = field(default_factory=list)
 
 
 def week_from_dict(data: dict[str, Any] | None) -> WeekPlan:
+    """The stored week."""
     if not isinstance(data, dict):
         return WeekPlan()
     plan = from_dict(WeekPlan, data)
     plan.dinners = [
-        from_dict(WeekDinner, d) for d in data.get("dinners", []) if isinstance(d, dict)
+        from_dict(Suggestion, d)
+        for d in data.get("dinners", [])
+        # 0.17 and earlier also kept ideas without a recipe, and cooked ones.
+        if isinstance(d, dict) and d.get("recipe_uid") and not d.get("cooked_at")
     ]
     return plan
 

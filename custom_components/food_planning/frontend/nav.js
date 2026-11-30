@@ -1,16 +1,15 @@
 /* Tabs between the views. */
 import { NAV_STRINGS } from "./strings.js";
-import { el, offersEnabled } from "./ui.js";
+import { el, findListEntity, offersEnabled } from "./ui.js";
 
 export const NAV_ITEMS = [
-  { key: "week", path: "veckan", icon: "🍽" },
-  { key: "shopping", path: "inkopslista", icon: "🛒" },
   { key: "recipes", path: "recept", icon: "📖" },
+  { key: "shopping", path: "inkopslista", icon: "🛒" },
   { key: "offers", path: "erbjudanden", icon: "🏷", offers: true },
 ];
 
-// Opening the dashboard lands on its first view; send it on to the tab this
-// device used last instead. Only on entering the dashboard, not when a tab
+// Opening the dashboard shows the recipes. While there's something to buy, it
+// goes to the tab this device used last instead, handy in the store. Only on entering the dashboard, not when a tab
 // is clicked, and a link straight to another tab is left alone.
 export const LAST_VIEW_KEY = "food_planning.last_view:";
 
@@ -24,6 +23,11 @@ export function navLocation() {
   }
   // The dashboard's own URL without a view shows the first view.
   return { base: "/" + parts.join("/"), current: NAV_ITEMS[0].path };
+}
+
+function somethingToBuy(hass) {
+  const entity = findListEntity(hass, "shopping_list", "todo.food_planning_shopping_list");
+  return Number(hass?.states?.[entity]?.state) > 0;
 }
 
 export function navigateTo(path) {
@@ -72,7 +76,7 @@ export class FoodPlanningNav extends HTMLElement {
     }
     // The offers view only exists while offers are on.
     const known = NAV_ITEMS.some((i) => i.path === last && (!i.offers || offersEnabled(this._hass)));
-    if (!switching && current === NAV_ITEMS[0].path && last && last !== current && known) {
+    if (!switching && somethingToBuy(this._hass) && current === NAV_ITEMS[0].path && last && last !== current && known) {
       navSwitching = true;
       navigateTo(`${base}/${last}`);
       return;
