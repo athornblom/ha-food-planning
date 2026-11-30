@@ -2,7 +2,7 @@
 import { DOMAIN } from "./strings.js";
 import { SHARED_CSS, el, errorMessage } from "./ui.js";
 
-/** "Have this already?": everything the week needs, ticked, to add to the list. */
+/** "Have this already?": everything the recipes need, ticked, to add to the list. */
 export class FoodPlanningShopCheck extends HTMLElement {
   constructor() {
     super();
@@ -14,9 +14,10 @@ export class FoodPlanningShopCheck extends HTMLElement {
     };
   }
 
-  setup({ hass, t, onAdded }) {
+  setup({ hass, t, recipes, onAdded }) {
     this._hass = hass;
     this._t = t;
+    this._recipes = recipes;
     this._onAdded = onAdded;
   }
 
@@ -32,7 +33,7 @@ export class FoodPlanningShopCheck extends HTMLElement {
 
   async _load() {
     try {
-      const { rows } = await this._hass.callWS({ type: `${DOMAIN}/week/shopping` });
+      const { rows } = await this._hass.callWS({ type: `${DOMAIN}/meals/rows`, recipes: this._recipes });
       this._chosen = new Set(rows.filter((r) => !r.staple && !r.on_list).map((r) => r.key));
       this._rows = rows;
     } catch (err) {
@@ -59,8 +60,8 @@ export class FoodPlanningShopCheck extends HTMLElement {
     button.disabled = true;
     try {
       const result = await this._hass.callWS({
-        type: `${DOMAIN}/week/update`,
-        action: "shop",
+        type: `${DOMAIN}/meals/shop`,
+        recipes: this._recipes,
         products: [...this._chosen],
       });
       this._onAdded(result?.added ?? 0);
@@ -103,7 +104,8 @@ export class FoodPlanningShopCheck extends HTMLElement {
   _updateAdd() {
     const n = this._chosen.size;
     this._addButton.textContent = this._t.checkAdd(n);
-    this._addButton.disabled = n === 0;
+    // None ticked is fine: everything is at home.
+    this._addButton.disabled = this._rows === null;
   }
 
   _render() {
@@ -143,11 +145,10 @@ export class FoodPlanningShopCheck extends HTMLElement {
     const cancel = el("button", { cls: "secondary", text: t.cancel });
     cancel.addEventListener("click", () => this.remove());
     const list = el("ul", {}, ...(this._rows || []).map((row) => this._row(row)));
-    const empty = this._rows && !this._rows.length ? t.checkEmpty : "";
     const panel = el(
       "div",
       { cls: "panel", attrs: { role: "dialog", "aria-modal": "true", "aria-label": t.checkTitle } },
-      el("header", {}, el("h2", { text: t.checkTitle }), el("p", { cls: "hint", text: empty || t.checkHint })),
+      el("header", {}, el("h2", { text: t.checkTitle }), el("p", { cls: "hint", text: t.checkHint })),
       list,
       this._error ? el("p", { cls: "status error", text: this._error }) : null,
       el("footer", {}, this._addButton, cancel)

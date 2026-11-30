@@ -10,8 +10,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .data import FoodPlanningConfigEntry
 from .entity import FoodPlanningEntity
+from .suggestions import EVENT_TYPES as WEEKLY_EVENT_TYPES
 from .timers import EVENT_TYPES, Timer
-from .weekly import EVENT_TYPES as WEEKLY_EVENT_TYPES
 
 PARALLEL_UPDATES = 0
 

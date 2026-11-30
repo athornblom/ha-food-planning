@@ -6,7 +6,7 @@ import { FoodPlanningTimers } from "./timers.js";
 import { FoodPlanningRecipeDialog } from "./recipe-dialog.js";
 import { FoodPlanningShopCheck } from "./shop-check.js";
 import { FoodPlanningCard } from "./recipes-card.js";
-import { FoodPlanningWeekCard } from "./week-card.js";
+import { FoodPlanningKitchenCard } from "./kitchen-card.js";
 import { FoodPlanningListCard } from "./list-card.js";
 import { FoodPlanningOffersCard } from "./offers-card.js";
 import { FoodPlanningNav } from "./nav.js";
@@ -21,7 +21,7 @@ const ELEMENTS = {
   "food-planning-offers-card": FoodPlanningOffersCard,
   "food-planning-nav": FoodPlanningNav,
   "ll-strategy-dashboard-food-planning": FoodPlanningDashboardStrategy,
-  "food-planning-week-card": FoodPlanningWeekCard,
+  "food-planning-kitchen-card": FoodPlanningKitchenCard,
 };
 for (const [tag, element] of Object.entries(ELEMENTS)) {
   if (!customElements.get(tag)) customElements.define(tag, element);
@@ -29,7 +29,7 @@ for (const [tag, element] of Object.entries(ELEMENTS)) {
 
 const CARDS = {
   "food-planning-card": ["Food Planning", "Recipes from the Food Planning integration."],
-  "food-planning-week-card": ["Food Planning week", "The week's dinners, and shopping for them."],
+  "food-planning-kitchen-card": ["Food Planning kitchen", "What's bought, what's on the list, and suggestions."],
   "food-planning-nav": ["Food Planning navigation", "Tabs between the Food Planning views."],
   "food-planning-list-card": ["Food Planning list", "The shopping list."],
   "food-planning-offers-card": ["Food Planning offers", "All current offers at the selected stores."],

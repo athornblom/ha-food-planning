@@ -63,7 +63,8 @@ def your_offers(
     texts: list[tuple[str, str]] = [
         (i.summary, "shopping_list") for i in store.open_items(SHOPPING)
     ]
-    for _dinner, recipe in data.planner.open_dinners():
+    week = store.ready_meals() + store.meals_on_list() + data.planner.suggestions()
+    for _, recipe in week:
         texts += [(t, "weekly_dinners") for t in recipe.ingredients]
     result: dict[str, tuple[OfferHit, set[str]]] = {}
     for text, where in texts:

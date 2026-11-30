@@ -107,12 +107,6 @@
     "get_weekly_dinners": {
       "service": "mdi:calendar-week"
     },
-    "add_to_week": {
-      "service": "mdi:calendar-plus"
-    },
-    "remove_from_week": {
-      "service": "mdi:calendar-remove"
-    },
     "add_week_to_shopping_list": {
       "service": "mdi:cart-plus"
     },

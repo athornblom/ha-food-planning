@@ -6,7 +6,7 @@ import asyncio
 
 from fp import store as store_module
 from fp.ai import answers, gateway, usage as ai_usage
-from fp.domain import links, models
+from fp.domain import links
 from fp.domain.models import Recipe, ShoppingItem
 from fp.offers import matching, models as offer_models
 from fp.sources import page
@@ -23,7 +23,8 @@ def test_stored_data_loads(store):
     loaded = load()
     assert [r.title for r in loaded.recipes] == ["Köttfärssås", "Kladdkaka"]
     assert loaded.shopping[1].recipe_uids == ["r1"]
-    assert loaded.week.dinners[0].pinned
+    assert loaded.week.dinners[0].recipe_uid == "r1"
+    assert [r.title for _, r in loaded.meals_on_list()] == ["Köttfärssås"]
     assert "x" not in loaded.sections
     assert loaded.last_cooked("r1") == "2026-11-10T17:00:00+00:00"
 
@@ -156,42 +157,7 @@ def test_pantry_is_backed_up_before_it_is_dropped(store, monkeypatch):
     assert "pantry" not in saved["food_planning"]
 
 
-def test_staples_are_left_out_unless_chosen(store):
-    store.names = {"2 msk olja": "olja", "salt": "-", "1 lök": "lök"}
-    store.set_staple("olja", True)
-    recipe = Recipe("A", ["2 msk olja", "salt", "1 lök"])
-    added = store.add_recipe_to_shopping(recipe)
-    assert [i.summary for i in added] == ["1 lök"]
-    added = store.add_recipe_to_shopping(recipe, ingredients=["2 msk olja"])
-    assert [i.summary for i in added] == ["2 msk olja"]
-
-
 def test_staple_marked_before_it_had_a_name(store):
     store.set_staple("2 msk olja", True)
     store.names = {"2 msk olja": "olja"}
     assert store.is_staple("2 msk olja")
-
-
-def test_cooked_can_be_undone(store):
-    recipe = Recipe("A")
-    store.recipes = [recipe]
-    store.week.dinners = [models.WeekDinner(recipe.uid)]
-    store.mark_cooked(recipe)
-    assert store.week.dinners[0].cooked_at
-    assert store.unmark_cooked(recipe)
-    assert not store.cooked
-    assert store.week.dinners[0].cooked_at is None
-    assert not store.unmark_cooked(recipe)
-
-
-def test_only_chosen_dinners_roll_over(hass, store, planner):
-    store.recipes = [Recipe("Pinned"), Recipe("Left over")]
-    store.week = models.WeekPlan(
-        "2026-W47",
-        dinners=[
-            models.WeekDinner(store.recipes[0].uid, pinned=True),
-            models.WeekDinner(store.recipes[1].uid, rolled_over=True),
-        ],
-    )
-    plan = asyncio.run(planner.async_plan(count=1))
-    assert [planner.title(d) for d in plan.dinners] == ["Pinned"]

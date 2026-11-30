@@ -19,8 +19,8 @@ from homeassistant.util import dt as dt_util
 from .data import FoodPlanningConfigEntry, async_add_hooked_entities
 from .entity import FoodPlanningEntity
 from .sources.images import image_url
+from .suggestions import QUICK_MINUTES
 from .timers import STATUS_FINISHED, STATUS_RUNNING
-from .weekly import QUICK_MINUTES
 
 PARALLEL_UPDATES = 0
 MAX_ITEMS = 30
@@ -37,12 +37,11 @@ async def async_setup_entry(
         RecipesSensor(entry),
         LastCookedSensor(entry),
     ]
-    if entry.runtime_data.planner.enabled:
-        entities += [
-            WeeklyDinnersSensor(entry),
-            DinnerTonightSensor(entry),
-            WeekToBuySensor(entry),
-        ]
+    entities += [
+        WeeklyDinnersSensor(entry),
+        DinnerTonightSensor(entry),
+        WeekToBuySensor(entry),
+    ]
     async_add_entities(entities)
     async_add_hooked_entities(entry, "sensor", async_add_entities)
 
@@ -154,7 +153,7 @@ class LastCookedSensor(FoodPlanningEntity, SensorEntity):
 
 
 class WeeklyDinnersSensor(FoodPlanningEntity, SensorEntity):
-    """Veckans middagar: how many of the week's dinners are left to cook."""
+    """How many dinners are bought and can be cooked."""
 
     _attr_native_unit_of_measurement = "st"
 
@@ -163,39 +162,32 @@ class WeeklyDinnersSensor(FoodPlanningEntity, SensorEntity):
         super().__init__(entry, "sensor", "weekly_dinners")
 
     @property
-    def native_value(self) -> int | None:
-        """Return dinners left, or unknown before the week is planned."""
-        plan = self._data.planner.as_json()
-        return plan["left"] if plan else None
+    def native_value(self) -> int:
+        """Return how many."""
+        return len(self._data.store.ready_meals())
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Return the week and its dinners (a few small rows)."""
-        plan = self._data.planner.as_json()
-        if plan is None:
-            return {}
+        """Return them, what's being shopped for, and the suggestions."""
+        data = self._data.planner.as_json()
         return {
-            "week": plan["week"],
-            "created": plan["created"],
-            "dinners": [
-                {
-                    "title": d["title"],
-                    "uid": d["recipe_uid"],
-                    "reason": d["reason"],
-                    "cooked": d["cooked"],
-                    "pinned": d["pinned"],
-                    "added_by_you": d["added"],
-                    "rolled_over": d["rolled_over"],
-                    "idea": d["idea"],
-                    "on_offer": len(d.get("deals") or []),
-                }
-                for d in plan["dinners"]
+            "ready": [
+                {k: m[k] for k in ("title", "recipe_uid", "ready_at")}
+                for m in data["ready"]
+            ],
+            "on_list": [
+                {k: m[k] for k in ("title", "recipe_uid", "bought", "count")}
+                for m in data["on_list"]
+            ],
+            "suggestions": [
+                {k: s[k] for k in ("title", "recipe_uid", "reason")}
+                for s in data["suggestions"]
             ],
         }
 
 
 class DinnerTonightSensor(FoodPlanningEntity, SensorEntity):
-    """The best of the week's open dinners for today."""
+    """The best of what's bought for today."""
 
     def __init__(self, entry: FoodPlanningConfigEntry) -> None:
         """Initialize the sensor."""
@@ -236,15 +228,12 @@ class DinnerTonightSensor(FoodPlanningEntity, SensorEntity):
         return {
             "uid": recipe.uid,
             "total_minutes": recipe.total_minutes,
-            "left_this_week": len(self._data.planner.open_dinners()),
+            "left": len(self._data.store.ready_meals()),
         }
 
 
 class WeekToBuySensor(FoodPlanningEntity, SensorEntity):
-    """Ingredients still to buy for the week's dinners, not on the list yet.
-
-    Staples the household always has don't count.
-    """
+    """Ingredients left to buy for the recipes that are being shopped for."""
 
     _attr_native_unit_of_measurement = "st"
 
@@ -252,12 +241,16 @@ class WeekToBuySensor(FoodPlanningEntity, SensorEntity):
         """Initialize the sensor."""
         super().__init__(entry, "sensor", "week_to_buy")
 
+    def _left(self) -> list[str]:
+        store = self._data.store
+        return [t for m, _ in store.meals_on_list() for t in store.still_to_buy(m)]
+
     @property
     def native_value(self) -> int:
         """Return how many."""
-        return len(self._data.planner.to_buy())
+        return len(self._left())
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return the items."""
-        return {"items": self._data.planner.to_buy()[:MAX_ITEMS]}
+        return {"items": self._left()[:MAX_ITEMS]}

@@ -94,22 +94,6 @@ plan_week:
 
 get_weekly_dinners:
 
-add_to_week:
-  fields:
-    recipe:
-      required: true
-      example: "Fredagstacos"
-      selector:
-        text:
-
-remove_from_week:
-  fields:
-    recipe:
-      required: true
-      example: "Fredagstacos"
-      selector:
-        text:
-
 add_week_to_shopping_list:
 
 get_offers:

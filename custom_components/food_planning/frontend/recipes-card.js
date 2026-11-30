@@ -373,6 +373,10 @@ export class FoodPlanningCard extends RecipesElement {
       time.classList.toggle("quick", recipe.total_minutes <= QUICK_MINUTES);
       tile.append(time);
     }
+    if (recipe.meal) {
+      const { state, bought, count } = recipe.meal;
+      tile.append(el("span", { cls: "badge", text: state === "ready" ? `✓ ${t.ready}` : `🛒 ${t.bought(bought, count)}` }));
+    }
     tile.append(
       el("span", { cls: "name", text: recipe.title }),
       el("span", { cls: "cats" }, ...(recipe.categories || []).map((c) => categoryLabel(c))),

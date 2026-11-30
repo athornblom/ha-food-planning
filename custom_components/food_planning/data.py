@@ -14,8 +14,8 @@ from .ai.products import ProductNamer
 from .const import DOMAIN
 from .offer_lookup import OfferLookup
 from .store import FoodPlanningStore
+from .suggestions import Suggestions
 from .timers import TimerManager
-from .weekly import WeeklyPlanner
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -32,8 +32,8 @@ class FoodPlanningData:
     namer: ProductNamer
     # Cooking timers.
     timers: TimerManager
-    # Veckans middagar.
-    planner: WeeklyPlanner
+    # What to cook this week.
+    planner: Suggestions
     # Set by the optional offers module while it's turned on.
     offers: OfferLookup | None = None
     # Entity factories added by optional modules, by platform: called by

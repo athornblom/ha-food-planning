@@ -14,7 +14,8 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
     this._editing = false;
     this._confirmingDelete = false;
     this._onKey = (ev) => {
-      if (ev.key === "Escape" && !this._editing) this.close();
+      // The shop check on top closes first.
+      if (ev.key === "Escape" && !this._editing && !document.querySelector("food-planning-shop-check")) this.close();
     };
     // Browsers drop the wake lock when the page is hidden; take it again
     // when it's visible while cooking mode is on.
@@ -25,7 +26,7 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
     };
   }
 
-  setup({ hass, t, uid, recipes, categories, week, onClose }) {
+  setup({ hass, t, uid, recipes, categories, offers, onClose }) {
     this._hass = hass;
     this._t = t;
     this._o = OFFER_STRINGS[t.lang] || OFFER_STRINGS.sv;
@@ -34,7 +35,7 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
     this._doneChips = new Set();
     this._openOffer = null;
     timerHub.connect(hass);
-    this.update(recipes, categories, week);
+    this.update(recipes, categories, offers);
   }
 
   connectedCallback() {
@@ -168,9 +169,9 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
     if (this._onClose) this._onClose();
   }
 
-  update(recipes, categories, week) {
+  update(recipes, categories, offers) {
     if (categories) this._categories = categories;
-    if (week) this._week = week;
+    this._offers = Boolean(offers);
     const recipe = recipes.find((r) => r.uid === this._uid);
     if (!recipe) {
       this.close();
@@ -178,8 +179,7 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
     }
     // Any change elsewhere (a shopping list tick) re-sends every recipe;
     // only re-render when this one changed.
-    const inWeek = Boolean(this._week?.uids?.has(recipe.uid));
-    const key = JSON.stringify([recipe, this._categories, this._week?.enabled, inWeek]);
+    const key = JSON.stringify([recipe, this._categories, this._offers]);
     const unchanged = key === this._recipeKey;
     this._recipe = recipe;
     // Cooked today: it counts once a day, so offer to undo instead.
@@ -264,10 +264,9 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
       }
       ul.ingredients { list-style: none; margin: 0; padding: 0; }
       ul.ingredients li { padding: 6px 0; border-bottom: 1px solid var(--divider-color); line-height: 1.35; }
-      ul.ingredients label { display: flex; align-items: baseline; gap: 10px; cursor: pointer; }
-      ul.ingredients input { width: 18px; height: 18px; flex: none; margin: 0; position: relative; top: 3px; accent-color: var(--primary-color); }
+      ul.ingredients .what { display: flex; align-items: baseline; gap: 10px; }
       ul.ingredients .offer-tag { margin-left: auto; position: relative; top: -1px; }
-      ul.ingredients .offer-pop { margin-left: 28px; }
+      ul.ingredients .offer-pop { margin-left: 0; }
       .offers-line { font-size: 12px; color: var(--secondary-text-color); margin: 0 0 6px; }
       ol.steps { margin: 0; padding: 0; list-style: none; counter-reset: step; }
       ol.steps li {
@@ -391,7 +390,8 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
 
     let state = null;
     const stateLines = [];
-    if (recipe.on_list) stateLines.push(t.onList(recipe.on_list));
+    const meal = recipe.meal;
+    if (meal) stateLines.push(meal.state === "ready" ? `✓ ${t.ready}` : `🛒 ${t.onListTitle}: ${t.bought(meal.bought, meal.count)}`);
     if (stateLines.length) {
       state = el(
         "div",
@@ -400,32 +400,10 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
       );
     }
 
-    // Ingredients to put on the shopping list. Starts as everything but
-    // what's always at home, until the user changes the selection.
-    const wanted = recipe.ingredients.filter((i) => !(recipe.staples || []).includes(i));
-    const wantedKey = JSON.stringify(wanted);
-    if (!this._selectionTouched && this._selectionKey !== wantedKey) {
-      this._selected = new Set(wanted);
-      this._selectionKey = wantedKey;
-    }
     const ingredients = el("ul", { cls: "ingredients" });
-    const addButton = el("button");
-    const updateAddButton = () => {
-      const n = recipe.ingredients.filter((i) => this._selected.has(i)).length;
-      addButton.textContent = `🛒 ${t.addSelected(n)}`;
-      addButton.disabled = n === 0;
-    };
-    const offers = this._week?.offers ? recipe.offers || {} : {};
+    const offers = this._offers ? recipe.offers || {} : {};
     recipe.ingredients.forEach((text, index) => {
-      const box = el("input", { attrs: { type: "checkbox" } });
-      box.checked = this._selected.has(text);
-      const label = el("label", {}, box, el("span", { text }));
-      box.addEventListener("change", () => {
-        this._selectionTouched = true;
-        if (box.checked) this._selected.add(text);
-        else this._selected.delete(text);
-        updateAddButton();
-      });
+      const label = el("div", { cls: "what" }, el("span", { text }));
       const li = el("li", {}, label);
       const found = offers[String(index)];
       if (found) {
@@ -441,12 +419,10 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
       ingredients.append(li);
     });
     const onOffer = Object.values(offers);
-    updateAddButton();
     const left = el(
       "section",
       {},
       el("h3", { text: t.ingredients }),
-      el("p", { cls: "hint", text: t.selectHint }),
       onOffer.length ? el("p", { cls: "offers-line", text: this._o.onOffer(onOffer.length) }) : null,
       ingredients
     );
@@ -467,33 +443,16 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
       right.append(el("h3", { text: t.notes }), el("div", { cls: "notes", text: recipe.notes }));
     }
 
-    addButton.addEventListener("click", () =>
-      this._addToList(addButton, recipe.ingredients.filter((i) => this._selected.has(i)))
-    );
-    const cookedButton = el("button", { cls: "secondary", text: this._justCooked ? t.cookedUndo : `✓ ${t.cooked}` });
-    cookedButton.addEventListener("click", () => this._markCooked(cookedButton));
-    let weekButton = null;
-    if (this._week?.enabled) {
-      const inWeek = this._week.uids?.has(recipe.uid);
-      weekButton = el("button", { cls: "secondary", text: inWeek ? t.weekIn : t.weekAdd });
-      weekButton.disabled = Boolean(inWeek);
-      weekButton.addEventListener("click", async () => {
-        weekButton.disabled = true;
-        try {
-          await this._hass.callWS({ type: `${DOMAIN}/week/update`, action: "add", uid: recipe.uid });
-          this._setStatus(t.weekAddedToast);
-        } catch (err) {
-          this._setStatus(errorMessage(err), true);
-          weekButton.disabled = false;
-        }
-      });
-    }
+    const shopButton = el("button", { text: meal ? t.shopAgain : t.shop });
+    if (meal) shopButton.className = "secondary";
+    shopButton.addEventListener("click", () => this._shop());
+    // Only for what has been shopped for; otherwise it's under edit.
+    const cookedButton = meal || this._justCooked ? this._cookedButton() : null;
     const actions = el(
       "div",
       { cls: "actions" },
-      addButton,
+      shopButton,
       cookedButton,
-      weekButton,
       el("span", { cls: "spacer" })
     );
     if (this._confirmingDelete) {
@@ -593,7 +552,7 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
       field(t.fieldSteps, steps),
       field(t.fieldNotes, notes),
       field(t.fieldSource, source),
-      el("div", { cls: "actions" }, save, cancel),
+      el("div", { cls: "actions" }, save, cancel, el("span", { cls: "spacer" }), this._cookedButton()),
       this._status
     );
     form.addEventListener("submit", async (ev) => {
@@ -633,22 +592,23 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
     return err?.code === "unauthorized" ? this._t.adminOnly : errorMessage(err);
   }
 
-  async _addToList(button, ingredients) {
-    button.disabled = true;
-    try {
-      const result = await this._hass.callWS({
-        type: "call_service",
-        domain: DOMAIN,
-        service: "add_recipe_to_shopping_list",
-        service_data: { recipe: this._uid, ingredients },
-        return_response: true,
-      });
-      this._setStatus(this._t.added(result?.response?.added ?? 0));
-    } catch (err) {
-      this._setStatus(errorMessage(err), true);
-    } finally {
-      button.disabled = !ingredients.length;
-    }
+  /** "Have this already?", then what's still ticked goes on the list. */
+  _shop() {
+    const check = document.createElement("food-planning-shop-check");
+    check.setup({
+      hass: this._hass,
+      t: this._t,
+      recipes: [this._uid],
+      onAdded: (n) => this._setStatus(this._t.shopped(n)),
+    });
+    document.body.append(check);
+  }
+
+  _cookedButton() {
+    const text = this._justCooked ? this._t.cookedUndo : `✓ ${this._t.cooked}`;
+    const button = el("button", { cls: "secondary", text, attrs: { type: "button" } });
+    button.addEventListener("click", () => this._markCooked(button));
+    return button;
   }
 
   async _markCooked(button) {
@@ -658,7 +618,13 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
       await this._hass.callWS({ type: `${DOMAIN}/recipes/cooked`, uid: this._uid, undo });
       this._justCooked = !undo;
       this._setStatus(undo ? this._t.cookedUndone : this._t.cookedDone);
-      this._render();
+      if (this._editing) {
+        // Keep what is being typed.
+        button.textContent = this._cookedButton().textContent;
+        button.disabled = false;
+      } else {
+        this._render();
+      }
     } catch (err) {
       this._setStatus(errorMessage(err), true);
       button.disabled = false;

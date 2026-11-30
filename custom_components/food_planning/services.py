@@ -15,7 +15,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 
 from .actions.recipes import async_import_recipe, async_mark_cooked
-from .actions.shopping import async_add_recipe_to_shopping, async_shop_week
+from .actions.shopping import async_shop
 from .const import (
     ATTR_ADD_TO_SHOPPING_LIST,
     ATTR_DURATION,
@@ -27,7 +27,6 @@ from .const import (
     ATTR_URL,
     DOMAIN,
     SERVICE_ADD_TO_SHOPPING_LIST,
-    SERVICE_ADD_TO_WEEK,
     SERVICE_ADD_WEEK_TO_SHOPPING_LIST,
     SERVICE_CANCEL_TIMER,
     SERVICE_EXTEND_TIMER,
@@ -36,7 +35,6 @@ from .const import (
     SERVICE_MARK_COOKED,
     SERVICE_PAUSE_TIMER,
     SERVICE_PLAN_WEEK,
-    SERVICE_REMOVE_FROM_WEEK,
     SERVICE_RESUME_TIMER,
     SERVICE_START_TIMER,
 )
@@ -125,8 +123,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
             add_to_shopping_list=call.data[ATTR_ADD_TO_SHOPPING_LIST],
         )
         if not created and call.data[ATTR_ADD_TO_SHOPPING_LIST]:
-            async_add_recipe_to_shopping(entry, recipe)
-            await entry.runtime_data.store.async_save()
+            await async_shop(entry, [recipe])
         if not call.return_response:
             return None
         return {
@@ -152,12 +149,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 translation_key="recipe_not_found",
                 translation_placeholders={"recipe": call.data[ATTR_RECIPE]},
             )
-        added = async_add_recipe_to_shopping(
-            entry,
-            recipe,
-            ingredients=call.data.get(ATTR_INGREDIENTS),
+        added = await async_shop(
+            entry, [recipe], ingredients=call.data.get(ATTR_INGREDIENTS)
         )
-        await store.async_save()
         return {"added": added} if call.return_response else None
 
     def _timers() -> TimerManager:
@@ -262,28 +256,12 @@ def _async_setup_weekly_services(hass: HomeAssistant) -> None:
 
     async def get_weekly_dinners(call: ServiceCall) -> ServiceResponse:
         entry = _weekly_entry(hass)
-        return entry.runtime_data.planner.as_json() or {"dinners": []}
-
-    async def add_to_week(call: ServiceCall) -> None:
-        entry = _weekly_entry(hass)
-        entry.runtime_data.planner.add(_recipe(entry, call.data[ATTR_RECIPE]))
-        await entry.runtime_data.store.async_save()
-
-    async def remove_from_week(call: ServiceCall) -> None:
-        entry = _weekly_entry(hass)
-        key = call.data[ATTR_RECIPE]
-        recipe = entry.runtime_data.store.find_recipe(key)
-        if not entry.runtime_data.planner.remove(recipe.uid if recipe else key):
-            raise ServiceValidationError(
-                translation_domain=DOMAIN,
-                translation_key="recipe_not_found",
-                translation_placeholders={"recipe": key},
-            )
-        await entry.runtime_data.store.async_save()
+        return entry.runtime_data.planner.as_json()
 
     async def add_week_to_shopping_list(call: ServiceCall) -> ServiceResponse:
         entry = _weekly_entry(hass)
-        added = await async_shop_week(entry)
+        suggested = [r for _, r in entry.runtime_data.planner.suggestions()]
+        added = await async_shop(entry, suggested)
         return {"added": added} if call.return_response else None
 
     hass.services.async_register(
@@ -301,12 +279,6 @@ def _async_setup_weekly_services(hass: HomeAssistant) -> None:
         SERVICE_GET_WEEKLY_DINNERS,
         get_weekly_dinners,
         supports_response=SupportsResponse.ONLY,
-    )
-    hass.services.async_register(
-        DOMAIN, SERVICE_ADD_TO_WEEK, add_to_week, schema=RECIPE_SCHEMA
-    )
-    hass.services.async_register(
-        DOMAIN, SERVICE_REMOVE_FROM_WEEK, remove_from_week, schema=RECIPE_SCHEMA
     )
     hass.services.async_register(
         DOMAIN,

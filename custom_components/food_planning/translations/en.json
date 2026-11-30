@@ -44,8 +44,8 @@
         },
         "sections": {
           "weekly": {
-            "name": "Weekly dinners",
-            "description": "A loose pool of dinner ideas from your saved recipes. Nothing is scheduled to a day; pinned and added dinners are never replaced.",
+            "name": "Suggestions for the week",
+            "description": "Dinner ideas from your own recipes, every week.",
             "data": {
               "weekly_dinners": "Suggest dinners every week",
               "weekly_day": "Day",
@@ -136,13 +136,13 @@
         "name": "Last cooked"
       },
       "weekly_dinners": {
-        "name": "Weekly dinners"
+        "name": "Dinners bought"
       },
       "dinner_tonight": {
         "name": "Dinner tonight"
       },
       "week_to_buy": {
-        "name": "To buy for the week"
+        "name": "Left to buy for recipes"
       },
       "offer_matches": {
         "name": "Your products on offer"
@@ -187,7 +187,7 @@
     },
     "add_recipe_to_shopping_list": {
       "name": "Add recipe to shopping list",
-      "description": "Adds a saved recipe's ingredients to the shopping list, skipping ones already on it and what you always have.",
+      "description": "Shops for a recipe: adds its ingredients to the shopping list, except what you always have.",
       "fields": {
         "recipe": {
           "name": "Recipe",
@@ -263,7 +263,7 @@
     },
     "mark_cooked": {
       "name": "Mark recipe as cooked",
-      "description": "Remembers that a recipe was cooked and ticks it off the weekly dinners.",
+      "description": "Remembers that a recipe was cooked and takes it out of what is bought.",
       "fields": {
         "recipe": {
           "name": "Recipe",
@@ -283,31 +283,11 @@
     },
     "get_weekly_dinners": {
       "name": "Get weekly dinners",
-      "description": "Returns the week's dinners with reasons and offers."
-    },
-    "add_to_week": {
-      "name": "Add to weekly dinners",
-      "description": "Adds a recipe to the week's dinners. It stays until cooked.",
-      "fields": {
-        "recipe": {
-          "name": "Recipe",
-          "description": "Recipe title or ID."
-        }
-      }
-    },
-    "remove_from_week": {
-      "name": "Remove from weekly dinners",
-      "description": "Removes a dinner; it isn't suggested again this week.",
-      "fields": {
-        "recipe": {
-          "name": "Recipe",
-          "description": "Recipe title or ID, or an idea's title."
-        }
-      }
+      "description": "Returns what is bought, what is on the list and the week's suggestions."
     },
     "add_week_to_shopping_list": {
       "name": "Shop for the week",
-      "description": "Adds the ingredients for the week's dinners not cooked yet to the shopping list, except what you always have."
+      "description": "Shops for all of the week's suggestions, except what you always have."
     },
     "get_offers": {
       "name": "Get offers",
