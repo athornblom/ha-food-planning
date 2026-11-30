@@ -21,16 +21,10 @@ add_recipe_to_shopping_list:
       example: "Pasta carbonara"
       selector:
         text:
-    only_missing:
-      default: false
-      selector:
-        boolean:
     ingredients:
       selector:
         text:
           multiple: true
-
-move_bought_to_pantry:
 
 start_timer:
   fields:

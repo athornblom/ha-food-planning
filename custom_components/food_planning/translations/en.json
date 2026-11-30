@@ -11,15 +11,13 @@
           "language": "Recipe language",
           "merge_shopping": "Merge duplicate shopping items",
           "sort_shopping": "Sort the shopping list by store section",
-          "update_pantry": "Update At home when cooked",
           "admin_only": "Only administrators change recipes"
         },
         "data_description": {
           "ai_task_entity": "Leave empty to use the preferred AI task entity from Settings > System > General.",
           "language": "Imported recipes are written in this language, e.g. Swedish.",
-          "merge_shopping": "When items are added, the AI merges duplicates, e.g. \"2 msk olivolja\" and \"15 ml olivolja\" into \"3 msk olivolja\".",
+          "merge_shopping": "The same product is added up, e.g. \"2 msk olivolja\" and \"15 ml olivolja\" into \"3 msk olivolja\".",
           "sort_shopping": "Items are ordered the way a typical grocery store is walked, fruit and vegetables first and frozen food last. The section is worked out along with the product name, so it needs no extra AI calls. Turn off to order the list yourself.",
-          "update_pantry": "When a recipe is marked as cooked, the AI subtracts what it used from the At home list.",
           "admin_only": "When on, only administrator users can edit or delete recipes. Everyone can still import, shop and cook."
         }
       }
@@ -33,16 +31,14 @@
           "language": "Recipe language",
           "merge_shopping": "Merge duplicate shopping items",
           "sort_shopping": "Sort the shopping list by store section",
-          "update_pantry": "Update At home when cooked",
           "categories": "Recipe categories",
           "admin_only": "Only administrators change recipes"
         },
         "data_description": {
           "ai_task_entity": "Leave empty to use the preferred AI task entity from Settings > System > General.",
           "language": "Imported recipes are written in this language, e.g. Swedish.",
-          "merge_shopping": "When items are added, the AI merges duplicates, e.g. \"2 msk olivolja\" and \"15 ml olivolja\" into \"3 msk olivolja\".",
+          "merge_shopping": "The same product is added up, e.g. \"2 msk olivolja\" and \"15 ml olivolja\" into \"3 msk olivolja\".",
           "sort_shopping": "Items are ordered the way a typical grocery store is walked, fruit and vegetables first and frozen food last. The section is worked out along with the product name, so it needs no extra AI calls. Turn off to order the list yourself.",
-          "update_pantry": "When a recipe is marked as cooked, the AI subtracts what it used from the At home list.",
           "categories": "One per line. The AI picks from these when importing. Removing one takes it off its recipes.",
           "admin_only": "When on, only administrator users can edit or delete recipes. Everyone can still import, shop and cook."
         },
@@ -54,14 +50,12 @@
               "weekly_dinners": "Suggest dinners every week",
               "weekly_day": "Day",
               "weekly_time": "Time",
-              "weekly_count": "Number of dinners",
-              "weekly_new_ideas": "Allow one new recipe idea"
+              "weekly_count": "Number of dinners"
             },
             "data_description": {
               "weekly_dinners": "A few dinner ideas from your own recipes each week, in the recipe view.",
               "weekly_day": "When the new week's suggestions are made. Monday morning is when most stores' new flyers are out.",
-              "weekly_count": "How many dinners to suggest.",
-              "weekly_new_ideas": "The AI may suggest one dish that isn't among your recipes."
+              "weekly_count": "How many dinners to suggest."
             }
           },
           "offers_section": {
@@ -91,9 +85,6 @@
     "todo": {
       "shopping_list": {
         "name": "Food shopping list"
-      },
-      "pantry": {
-        "name": "At home"
       }
     },
     "event": {
@@ -140,9 +131,6 @@
       },
       "recipes": {
         "name": "Recipes"
-      },
-      "ready_recipes": {
-        "name": "Ready to cook"
       },
       "last_cooked": {
         "name": "Last cooked"
@@ -199,25 +187,17 @@
     },
     "add_recipe_to_shopping_list": {
       "name": "Add recipe to shopping list",
-      "description": "Adds a saved recipe's ingredients to the shopping list, skipping ones already on it.",
+      "description": "Adds a saved recipe's ingredients to the shopping list, skipping ones already on it and what you always have.",
       "fields": {
         "recipe": {
           "name": "Recipe",
           "description": "Recipe title or ID."
-        },
-        "only_missing": {
-          "name": "Only missing",
-          "description": "Only add the ingredients that aren't at home."
         },
         "ingredients": {
           "name": "Ingredients",
           "description": "Only add these of the recipe's ingredients (exact text)."
         }
       }
-    },
-    "move_bought_to_pantry": {
-      "name": "Move bought items home",
-      "description": "Moves ticked-off items from the shopping list to the At home list. Duplicates are then merged by the AI."
     },
     "start_timer": {
       "name": "Start cooking timer",
@@ -283,7 +263,7 @@
     },
     "mark_cooked": {
       "name": "Mark recipe as cooked",
-      "description": "Remembers that a recipe was cooked, ticks it off the weekly dinners and updates At home.",
+      "description": "Remembers that a recipe was cooked and ticks it off the weekly dinners.",
       "fields": {
         "recipe": {
           "name": "Recipe",
@@ -303,7 +283,7 @@
     },
     "get_weekly_dinners": {
       "name": "Get weekly dinners",
-      "description": "Returns the week's dinners with reasons, missing ingredients and offers."
+      "description": "Returns the week's dinners with reasons and offers."
     },
     "add_to_week": {
       "name": "Add to weekly dinners",
@@ -327,7 +307,7 @@
     },
     "add_week_to_shopping_list": {
       "name": "Shop for the week",
-      "description": "Adds what's missing for the week's dinners not cooked yet to the shopping list."
+      "description": "Adds the ingredients for the week's dinners not cooked yet to the shopping list, except what you always have."
     },
     "get_offers": {
       "name": "Get offers",

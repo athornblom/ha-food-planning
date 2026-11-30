@@ -7,22 +7,19 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.components import websocket_api
-from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from ..const import DOMAIN, SIGNAL_OFFERS_UPDATED
+from ..data import loaded_entry
 from .coordinator import OffersCoordinator
 from .services import offer_json
 
 
 def _coordinator(hass: HomeAssistant) -> OffersCoordinator | None:
-    for entry in hass.config_entries.async_entries(DOMAIN):
-        if entry.state is ConfigEntryState.LOADED and isinstance(
-            offers := getattr(entry.runtime_data, "offers", None), OffersCoordinator
-        ):
-            return offers
-    return None
+    entry = loaded_entry(hass)
+    offers = entry.runtime_data.offers if entry else None
+    return offers if isinstance(offers, OffersCoordinator) else None
 
 
 @callback

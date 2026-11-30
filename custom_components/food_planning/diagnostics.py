@@ -6,7 +6,7 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
-from .ai_usage import get_usage
+from .ai.usage import get_usage
 from .data import FoodPlanningConfigEntry
 
 

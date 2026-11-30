@@ -1,4 +1,4 @@
-"""To-do lists: the food shopping list and what's at home (pantry)."""
+"""The food shopping list, as a to-do list."""
 
 from __future__ import annotations
 
@@ -14,14 +14,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import DOMAIN
 from .data import FoodPlanningConfigEntry
+from .domain.models import SHOPPING, STATUS_COMPLETED, STATUS_NEEDS_ACTION, ShoppingItem
 from .entity import FoodPlanningEntity
-from .store import (
-    PANTRY,
-    SHOPPING,
-    STATUS_COMPLETED,
-    STATUS_NEEDS_ACTION,
-    ShoppingItem,
-)
 
 PARALLEL_UPDATES = 0
 
@@ -31,10 +25,8 @@ async def async_setup_entry(
     entry: FoodPlanningConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the shopping list and the pantry."""
-    async_add_entities(
-        [FoodList(entry, "shopping_list", SHOPPING), FoodList(entry, "pantry", PANTRY)]
-    )
+    """Set up the shopping list."""
+    async_add_entities([FoodList(entry, "shopping_list", SHOPPING)])
 
 
 def _item_not_found(uid: str) -> ServiceValidationError:
@@ -48,8 +40,7 @@ def _item_not_found(uid: str) -> ServiceValidationError:
 class FoodList(FoodPlanningEntity, TodoListEntity):
     """A list of food items. Works with the to-do card and Assist.
 
-    On the shopping list, ticking an item means bought; in the pantry, it
-    means used up. New items are checked for duplicates by the AI.
+    Ticking an item means bought. The same thing added twice becomes one item.
     """
 
     _attr_supported_features = (
@@ -89,11 +80,10 @@ class FoodList(FoodPlanningEntity, TodoListEntity):
         ]
 
     async def async_create_todo_item(self, item: TodoItem) -> None:
-        """Add an item by hand or by voice, then merge any duplicate."""
+        """Add an item by hand or by voice. The namer merges and sorts it."""
         new = ShoppingItem(summary=item.summary or "", description=item.description)
         self._items.append(new)
         await self._data.store.async_save()
-        self._data.mergers[self._list_name].async_schedule([new.uid])
 
     async def async_update_todo_item(self, item: TodoItem) -> None:
         """Rename, tick off or describe an item."""

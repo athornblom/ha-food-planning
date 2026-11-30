@@ -43,11 +43,9 @@ from .const import (
     CONF_OFFERS_RADIUS,
     CONF_OFFERS_STORES,
     CONF_SORT_SHOPPING,
-    CONF_UPDATE_PANTRY,
     CONF_WEEKLY,
     CONF_WEEKLY_COUNT,
     CONF_WEEKLY_DAY,
-    CONF_WEEKLY_IDEAS,
     CONF_WEEKLY_TIME,
     DEFAULT_ADMIN_ONLY,
     DEFAULT_LANGUAGE,
@@ -56,11 +54,9 @@ from .const import (
     DEFAULT_OFFERS_MIN_DISCOUNT,
     DEFAULT_OFFERS_RADIUS,
     DEFAULT_SORT_SHOPPING,
-    DEFAULT_UPDATE_PANTRY,
     DEFAULT_WEEKLY,
     DEFAULT_WEEKLY_COUNT,
     DEFAULT_WEEKLY_DAY,
-    DEFAULT_WEEKLY_IDEAS,
     DEFAULT_WEEKLY_TIME,
     DOMAIN,
     WEEKDAYS,
@@ -75,7 +71,6 @@ WEEKLY_KEYS = (
     CONF_WEEKLY_DAY,
     CONF_WEEKLY_TIME,
     CONF_WEEKLY_COUNT,
-    CONF_WEEKLY_IDEAS,
 )
 OFFERS_KEYS = (
     CONF_OFFERS,
@@ -96,9 +91,6 @@ OPTIONS_SCHEMA = vol.Schema(
         ): BooleanSelector(),
         vol.Required(
             CONF_SORT_SHOPPING, default=DEFAULT_SORT_SHOPPING
-        ): BooleanSelector(),
-        vol.Required(
-            CONF_UPDATE_PANTRY, default=DEFAULT_UPDATE_PANTRY
         ): BooleanSelector(),
         vol.Required(CONF_ADMIN_ONLY, default=DEFAULT_ADMIN_ONLY): BooleanSelector(),
     }
@@ -123,9 +115,6 @@ WEEKLY_SCHEMA = vol.Schema(
             ),
             vol.Coerce(int),
         ),
-        vol.Required(
-            CONF_WEEKLY_IDEAS, default=DEFAULT_WEEKLY_IDEAS
-        ): BooleanSelector(),
     }
 )
 OFFERS_SCHEMA = vol.Schema(
@@ -241,6 +230,9 @@ class FoodPlanningOptionsFlow(OptionsFlow):
             values = dict(user_input)
             for key in (SECTION_WEEKLY, SECTION_OFFERS):
                 values |= values.pop(key, {})
+            if CONF_AI_TASK_ENTITY not in values:
+                # Emptied: use the preferred one.
+                current.pop(CONF_AI_TASK_ENTITY, None)
             radius = float(values.get(CONF_OFFERS_RADIUS, DEFAULT_OFFERS_RADIUS))
             if values.get(CONF_OFFERS) and radius != self._stores_radius:
                 # The store list was for another radius: show it again.
@@ -254,8 +246,15 @@ class FoodPlanningOptionsFlow(OptionsFlow):
     async def _async_show(self, store: Any, values: dict[str, Any]) -> ConfigFlowResult:
         radius = float(values.get(CONF_OFFERS_RADIUS, DEFAULT_OFFERS_RADIUS))
         selected = list(values.get(CONF_OFFERS_STORES) or [])
-        store_options, ok = await self._store_options(radius, selected)
-        self._stores_radius = radius
+        # Only ask the flyer API when offers are on. Turning them on shows the
+        # page again, with the stores.
+        store_options: list[SelectOptionDict] = [
+            SelectOptionDict(value=sid, label=sid) for sid in selected
+        ]
+        ok = True
+        if values.get(CONF_OFFERS, DEFAULT_OFFERS):
+            store_options, ok = await self._store_options(radius, selected)
+            self._stores_radius = radius
         offers_schema = OFFERS_SCHEMA.extend(
             {
                 vol.Optional(CONF_OFFERS_STORES, default=[]): SelectSelector(

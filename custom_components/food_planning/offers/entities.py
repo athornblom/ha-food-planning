@@ -17,8 +17,8 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util, slugify
 
 from ..const import DOMAIN
+from ..domain.models import ALWAYS_AVAILABLE, SHOPPING
 from ..offer_lookup import OfferHit, is_deal
-from ..store import ALWAYS_AVAILABLE, PANTRY, SHOPPING
 from .coordinator import OffersCoordinator
 
 if TYPE_CHECKING:
@@ -56,14 +56,13 @@ def your_offers(
 ) -> dict[str, tuple[OfferHit, set[str]]]:
     """Products of yours on offer: product -> (best offer, where it's from).
 
-    Where: "shopping_list", "pantry", "weekly_dinners".
+    Where: "shopping_list", "weekly_dinners".
     """
     data = entry.runtime_data
     store = data.store
     texts: list[tuple[str, str]] = [
         (i.summary, "shopping_list") for i in store.open_items(SHOPPING)
     ]
-    texts += [(i.summary, "pantry") for i in store.open_items(PANTRY)]
     for _dinner, recipe in data.planner.open_dinners():
         texts += [(t, "weekly_dinners") for t in recipe.ingredients]
     result: dict[str, tuple[OfferHit, set[str]]] = {}
@@ -131,7 +130,6 @@ class OfferMatchesSensor(_YourOffersEntity):
         best = sorted(yours.items(), key=lambda p: -(p[1][0].discount_percent or 0))
         return {
             "shopping_list": sum("shopping_list" in w for _h, w in yours.values()),
-            "pantry": sum("pantry" in w for _h, w in yours.values()),
             "weekly_dinners": sum("weekly_dinners" in w for _h, w in yours.values()),
             "deals": sum(
                 is_deal(h, self.coordinator.min_discount) for h, _w in yours.values()

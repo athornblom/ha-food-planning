@@ -27,8 +27,8 @@ from ..const import (
     SIGNAL_OFFERS_UPDATED,
     SIGNAL_RECIPES_UPDATED,
 )
+from ..domain.models import ALWAYS_AVAILABLE
 from ..offer_lookup import OfferHit
-from ..store import ALWAYS_AVAILABLE
 from .api import OffersApiError, TjekClient
 from .matching import match_products
 from .models import Offer, parse_offer

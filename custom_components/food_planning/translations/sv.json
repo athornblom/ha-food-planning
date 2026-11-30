@@ -11,15 +11,13 @@
           "language": "Receptspråk",
           "merge_shopping": "Slå ihop dubbletter i inköpslistan",
           "sort_shopping": "Sortera inköpslistan efter butikens avdelningar",
-          "update_pantry": "Uppdatera Hemma när något lagas",
           "admin_only": "Bara administratörer ändrar recept"
         },
         "data_description": {
           "ai_task_entity": "Lämna tomt för att använda den föredragna AI-uppgiftsentiteten under Inställningar > System > Allmänt.",
           "language": "Importerade recept skrivs på det här språket, t.ex. Swedish.",
-          "merge_shopping": "När något läggs till slår AI:n ihop dubbletter, t.ex. \"2 msk olivolja\" och \"15 ml olivolja\" till \"3 msk olivolja\".",
+          "merge_shopping": "Samma vara läggs ihop, t.ex. ”2 msk olivolja” och ”15 ml olivolja” till ”3 msk olivolja”.",
           "sort_shopping": "Varorna ordnas som man går i en vanlig matbutik: frukt och grönt först, frys sist. Avdelningen tas fram tillsammans med produktnamnet, så det kräver inga extra AI-anrop. Stäng av för att ordna listan själv.",
-          "update_pantry": "När ett recept markeras som lagat drar AI:n av det som gick åt från listan Hemma.",
           "admin_only": "När det är på kan bara administratörer redigera eller ta bort recept. Alla kan fortfarande importera, handla och laga."
         }
       }
@@ -33,16 +31,14 @@
           "language": "Receptspråk",
           "merge_shopping": "Slå ihop dubbletter i inköpslistan",
           "sort_shopping": "Sortera inköpslistan efter butikens avdelningar",
-          "update_pantry": "Uppdatera Hemma när något lagas",
           "categories": "Receptkategorier",
           "admin_only": "Bara administratörer ändrar recept"
         },
         "data_description": {
           "ai_task_entity": "Lämna tomt för att använda den föredragna AI-uppgiftsentiteten under Inställningar > System > Allmänt.",
           "language": "Importerade recept skrivs på det här språket, t.ex. Swedish.",
-          "merge_shopping": "När något läggs till slår AI:n ihop dubbletter, t.ex. \"2 msk olivolja\" och \"15 ml olivolja\" till \"3 msk olivolja\".",
+          "merge_shopping": "Samma vara läggs ihop, t.ex. ”2 msk olivolja” och ”15 ml olivolja” till ”3 msk olivolja”.",
           "sort_shopping": "Varorna ordnas som man går i en vanlig matbutik: frukt och grönt först, frys sist. Avdelningen tas fram tillsammans med produktnamnet, så det kräver inga extra AI-anrop. Stäng av för att ordna listan själv.",
-          "update_pantry": "När ett recept markeras som lagat drar AI:n av det som gick åt från listan Hemma.",
           "categories": "En per rad. AI:n väljer bland dessa vid import. Tar du bort en försvinner den från recepten.",
           "admin_only": "När det är på kan bara administratörer redigera eller ta bort recept. Alla kan fortfarande importera, handla och laga."
         },
@@ -54,14 +50,12 @@
               "weekly_dinners": "Föreslå middagar varje vecka",
               "weekly_day": "Dag",
               "weekly_time": "Tid",
-              "weekly_count": "Antal middagar",
-              "weekly_new_ideas": "Tillåt en ny receptidé"
+              "weekly_count": "Antal middagar"
             },
             "data_description": {
               "weekly_dinners": "Några middagsförslag från era egna recept varje vecka, i receptvyn.",
               "weekly_day": "När veckans förslag tas fram. Måndag morgon har de flesta butikers nya reklamblad kommit.",
-              "weekly_count": "Hur många middagar som föreslås.",
-              "weekly_new_ideas": "AI:n får föreslå en rätt som inte finns bland era recept."
+              "weekly_count": "Hur många middagar som föreslås."
             }
           },
           "offers_section": {
@@ -91,9 +85,6 @@
     "todo": {
       "shopping_list": {
         "name": "Inköpslista"
-      },
-      "pantry": {
-        "name": "Hemma"
       }
     },
     "event": {
@@ -140,9 +131,6 @@
       },
       "recipes": {
         "name": "Recept"
-      },
-      "ready_recipes": {
-        "name": "Kan lagas nu"
       },
       "last_cooked": {
         "name": "Senast lagad"
@@ -199,25 +187,17 @@
     },
     "add_recipe_to_shopping_list": {
       "name": "Lägg recept i inköpslistan",
-      "description": "Lägger till ett sparat recepts ingredienser i inköpslistan och hoppar över dem som redan finns där.",
+      "description": "Lägger till ett recepts ingredienser i inköpslistan, utom det som redan finns där och det ni alltid har hemma.",
       "fields": {
         "recipe": {
           "name": "Recept",
           "description": "Receptets namn eller ID."
-        },
-        "only_missing": {
-          "name": "Bara saknade",
-          "description": "Lägg bara till ingredienser som inte finns hemma."
         },
         "ingredients": {
           "name": "Ingredienser",
           "description": "Lägg bara till dessa av receptets ingredienser (exakt text)."
         }
       }
-    },
-    "move_bought_to_pantry": {
-      "name": "Flytta inhandlat hem",
-      "description": "Flyttar avbockade varor från inköpslistan till listan Hemma. Dubbletter slås sedan ihop av AI:n."
     },
     "start_timer": {
       "name": "Starta matlagningstimer",
@@ -283,7 +263,7 @@
     },
     "mark_cooked": {
       "name": "Markera recept som lagat",
-      "description": "Kommer ihåg att receptet lagades, bockar av det i veckans middagar och uppdaterar Hemma.",
+      "description": "Kommer ihåg att receptet lagades och bockar av det i veckans middagar.",
       "fields": {
         "recipe": {
           "name": "Recept",
@@ -303,7 +283,7 @@
     },
     "get_weekly_dinners": {
       "name": "Hämta veckans middagar",
-      "description": "Returnerar veckans middagar med motivering, vad som saknas och erbjudanden."
+      "description": "Returnerar veckans middagar med motiveringar och erbjudanden."
     },
     "add_to_week": {
       "name": "Lägg i veckan",
@@ -327,7 +307,7 @@
     },
     "add_week_to_shopping_list": {
       "name": "Handla till veckan",
-      "description": "Lägger det som saknas för veckans olagade middagar på inköpslistan."
+      "description": "Lägger ingredienserna till veckans olagade middagar i inköpslistan, utom det ni alltid har hemma."
     },
     "get_offers": {
       "name": "Hämta erbjudanden",

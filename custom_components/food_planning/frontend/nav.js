@@ -1,0 +1,138 @@
+/* Tabs between the views. */
+import { NAV_STRINGS } from "./strings.js";
+import { el, offersEnabled } from "./ui.js";
+
+export const NAV_ITEMS = [
+  { key: "week", path: "veckan", icon: "🍽" },
+  { key: "shopping", path: "inkopslista", icon: "🛒" },
+  { key: "recipes", path: "recept", icon: "📖" },
+  { key: "offers", path: "erbjudanden", icon: "🏷", offers: true },
+];
+
+// Opening the dashboard lands on its first view; send it on to the tab this
+// device used last instead. Only on entering the dashboard, not when a tab
+// is clicked, and a link straight to another tab is left alone.
+export const LAST_VIEW_KEY = "food_planning.last_view:";
+
+export let navSwitching = false;
+
+export function navLocation() {
+  const parts = window.location.pathname.split("/").filter(Boolean);
+  const last = parts[parts.length - 1];
+  if (NAV_ITEMS.some((item) => item.path === last)) {
+    return { base: "/" + parts.slice(0, -1).join("/"), current: last };
+  }
+  // The dashboard's own URL without a view shows the first view.
+  return { base: "/" + parts.join("/"), current: NAV_ITEMS[0].path };
+}
+
+export function navigateTo(path) {
+  window.history.replaceState(window.history.state, "", path);
+  window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: true } }));
+}
+
+/**
+ * Tabs for the Food Planning views. Switching replaces the history entry,
+ * so the view's back arrow leaves the dashboard instead of going back
+ * through the tabs.
+ */
+export class FoodPlanningNav extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+  }
+
+  setConfig(config) {
+    this._config = config || {};
+    this._t = NAV_STRINGS[this._config.language] || NAV_STRINGS.sv;
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (this._timers) this._timers.hass = hass;
+    const offers = offersEnabled(hass);
+    if (offers !== this._offers) {
+      this._offers = offers;
+      this._render();
+    }
+  }
+
+  connectedCallback() {
+    const switching = navSwitching;
+    navSwitching = false;
+    if (this._config?.active && this._config.active !== navLocation().current) return; // e.g. edit-mode preview
+    const { base, current } = navLocation();
+    const key = LAST_VIEW_KEY + base;
+    let last = null;
+    try {
+      last = window.localStorage.getItem(key);
+    } catch (_err) {
+      /* storage blocked */
+    }
+    // The offers view only exists while offers are on.
+    const known = NAV_ITEMS.some((i) => i.path === last && (!i.offers || offersEnabled(this._hass)));
+    if (!switching && current === NAV_ITEMS[0].path && last && last !== current && known) {
+      navSwitching = true;
+      navigateTo(`${base}/${last}`);
+      return;
+    }
+    try {
+      window.localStorage.setItem(key, current);
+    } catch (_err) {
+      /* storage blocked */
+    }
+  }
+
+  getCardSize() {
+    return 1;
+  }
+
+  getGridOptions() {
+    // Grows with the running timers shown under the tabs.
+    return { columns: "full", rows: "auto" };
+  }
+
+  _render() {
+    const { base, current } = navLocation();
+    const nav = el("nav", { attrs: { role: "tablist" } });
+    for (const item of NAV_ITEMS) {
+      if (item.offers && !this._offers) continue;
+      const active = item.path === (this._config.active || current);
+      const tab = el("button", {
+        cls: active ? "active" : "",
+        attrs: { role: "tab", "aria-selected": String(active) },
+      }, el("span", { cls: "icon", text: item.icon }), el("span", { text: this._t[item.key] }));
+      tab.addEventListener("click", () => {
+        if (active) return;
+        navSwitching = true;
+        navigateTo(`${base}/${item.path}`);
+      });
+      nav.append(tab);
+    }
+    const style = el("style", {
+      text: `
+      nav {
+        display: flex; gap: 4px; padding: 4px; border-radius: 999px;
+        background: var(--card-background-color); box-shadow: var(--ha-card-box-shadow, none);
+        border: 1px solid var(--divider-color);
+      }
+      button {
+        flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px;
+        font: inherit; font-weight: 500; cursor: pointer; border: none; border-radius: 999px;
+        padding: 10px 12px; background: transparent; color: var(--primary-text-color);
+      }
+      button.active { background: var(--primary-color); color: var(--text-primary-color, #fff); }
+      food-planning-timers { margin-top: 8px; }
+      @media (max-width: 560px) {
+        .icon { display: none; }
+        button { padding: 10px 4px; font-size: 13px; }
+      }
+    `,
+    });
+    this._timers = document.createElement("food-planning-timers");
+    this._timers.language = this._config.language || "sv";
+    if (this._hass) this._timers.hass = this._hass;
+    this.shadowRoot.replaceChildren(style, nav, this._timers);
+  }
+}
