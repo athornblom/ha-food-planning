@@ -1,0 +1,28 @@
+{
+  "recipes": [
+    {
+      "title": "Köttfärssås", "uid": "r1", "created": "2026-11-01T10:00:00+00:00",
+      "ingredients": ["500 g köttfärs", "1 gul lök", "400 g krossade tomater", "salt"],
+      "steps": ["Bryn färsen.", "Låt sjuda 20 min."],
+      "servings": "4 portioner", "categories": ["Middag", "Matlåda"],
+      "total_minutes": 35, "time_checked": true, "missing": [0, 1, 2]
+    },
+    {
+      "title": "Kladdkaka", "uid": "r2", "created": "2026-11-02T10:00:00+00:00",
+      "ingredients": ["100 g smör", "2 ägg"], "steps": ["Grädda 15 min."],
+      "categories": ["Bakning"], "source_url": "https://example.com/kladdkaka",
+      "removed_field_from_an_old_version": 1
+    }
+  ],
+  "categories": ["Middag", "Bakning", "Matlåda"],
+  "category_descriptions": {"Bakning": "Allt i ugn."},
+  "names": {"500 g köttfärs": "köttfärs", "salt": "-", "mjölk": "mjölk"},
+  "sections": {"500 g köttfärs": "meat", "mjölk": "dairy", "x": "no such section"},
+  "week": {"week": "2026-W47", "dinners": [{"recipe_uid": "r1", "pinned": true}], "removed": []},
+  "cooked": [{"uid": "r1", "at": "2026-11-10T17:00:00+00:00"}],
+  "shopping": [
+    {"summary": "Mjölk", "uid": "s1"},
+    {"summary": "500 g köttfärs", "uid": "s2", "description": "Köttfärssås", "recipe_uid": "r1"}
+  ],
+  "pantry": [{"summary": "Ris", "uid": "p1"}]
+}

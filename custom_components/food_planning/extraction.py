@@ -16,6 +16,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceNotFound
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .ai_usage import get_usage
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -399,6 +400,8 @@ async def async_generate_data(
     }
     if ai_task_entity:
         service_data["entity_id"] = ai_task_entity
+    usage = get_usage(hass.data).started(task_name, instructions)
+    _LOGGER.debug("AI call: %s, %d characters", task_name, len(instructions))
     try:
         response = await hass.services.async_call(
             "ai_task",
@@ -408,10 +411,15 @@ async def async_generate_data(
             return_response=True,
         )
     except ServiceNotFound as err:
+        usage.failures += 1
         raise _error("ai_task_missing") from err
+    except Exception:
+        usage.failures += 1
+        raise
 
     data = (response or {}).get("data")
     if not isinstance(data, dict):
+        usage.failures += 1
         raise _error("ai_task_bad_response")
     return data
 

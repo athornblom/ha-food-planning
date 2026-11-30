@@ -11,3 +11,8 @@ ignore = ["E501", "RUF001", "RUF002", "RUF003"]
 force-sort-within-sections = true
 known-first-party = ["homeassistant"]
 combine-as-imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# A known bug that starts passing must fail the run, so its marker is removed.
+xfail_strict = true
