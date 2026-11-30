@@ -1,0 +1,4 @@
+# Keep at the lowest version the integration supports (hacs.json) or newer.
+homeassistant==2026.11.3
+pytest
+ruff
