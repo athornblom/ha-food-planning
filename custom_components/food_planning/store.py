@@ -394,19 +394,34 @@ class FoodPlanningStore:
         """Delete a recipe and return it, or None if it didn't exist."""
         recipe = self.get_recipe(uid)
         if recipe is not None:
+            for dinner in self.week.dinners:
+                if dinner.recipe_uid == uid:
+                    self.take_off_shopping(uid, dinner.shopped)
             self.recipes.remove(recipe)
             self.week.dinners = [d for d in self.week.dinners if d.recipe_uid != uid]
         return recipe
 
-    def mark_cooked(self, recipe: Recipe) -> None:
-        """Remember that a recipe was cooked; tick it off the week's plan."""
-        now = dt_util.utcnow().isoformat()
-        self.cooked.append({"uid": recipe.uid, "at": now})
-        del self.cooked[:-MAX_COOKED]
+    def mark_cooked(self, recipe: Recipe) -> bool:
+        """Remember that a recipe was cooked; tick it off the week's plan.
+
+        Cooking the same recipe twice a day counts once. Returns whether it
+        was recorded.
+        """
+        now = dt_util.utcnow()
+        last = dt_util.parse_datetime(self.last_cooked(recipe.uid) or "")
+        again = (
+            last is not None
+            and dt_util.as_local(last).date() == dt_util.as_local(now).date()
+        )
+        at = last.isoformat() if again else now.isoformat()
+        if not again:
+            self.cooked.append({"uid": recipe.uid, "at": at})
+            del self.cooked[:-MAX_COOKED]
         for dinner in self.week.dinners:
             if dinner.recipe_uid == recipe.uid and dinner.cooked_at is None:
-                dinner.cooked_at = now
+                dinner.cooked_at = at
                 break
+        return not again
 
     def unmark_cooked(self, recipe: Recipe) -> bool:
         """Undo the last time a recipe was marked as cooked."""
@@ -483,6 +498,7 @@ class FoodPlanningStore:
         *,
         ingredients: list[str] | None = None,
         merge: bool = True,
+        times: int = 1,
     ) -> list[ShoppingItem]:
         """Add a recipe's ingredients. What's already on the list for the recipe
         is skipped; the same product for something else is added up.
@@ -496,17 +512,9 @@ class FoodPlanningStore:
             ingredients = [i for i in ingredients if i in own]
         else:
             ingredients = [i for i in recipe.ingredients if not self.is_staple(i)]
-        have = [
-            name_key(text)
-            for item in self.open_items(SHOPPING)
-            for text in item.sources.get(recipe.uid, [])
-        ]
-        # Items from before sources existed only know which recipe they're for.
-        have += [
-            name_key(item.summary)
-            for item in self.open_items(SHOPPING)
-            if recipe.uid in item.recipe_uids and not item.sources
-        ]
+        have = self.on_list_for(recipe)
+        # times: which occurrence of the same text in the recipe this is.
+        ingredients = ingredients * times
         changed: list[ShoppingItem] = []
         for text in ingredients:
             if name_key(text) in have:
@@ -524,6 +532,17 @@ class FoodPlanningStore:
                 changed.append(result)
         return changed
 
+    def on_list_for(self, recipe: Recipe) -> list[str]:
+        """The recipe's ingredients that are in open shopping items."""
+        result = []
+        for item in self.open_items(SHOPPING):
+            if item.sources:
+                result += item.sources.get(recipe.uid, [])
+            elif recipe.uid in item.recipe_uids:
+                # From before sources existed: only its text says which.
+                result.append(item.summary)
+        return [name_key(text) for text in result]
+
     # Merging
 
     def _same_thing(self, a: ShoppingItem, b: ShoppingItem) -> bool:
@@ -539,10 +558,15 @@ class FoodPlanningStore:
                 break  # into earlier ones, so their order and wording stay
             if not self._same_thing(other, item):
                 continue
+            untouched = self._untouched(other) and self._untouched(item)
+            for part in (other, item):
+                if not part.sources:
+                    part.sources = {"": [part.summary]}
             text = total([other.summary, item.summary])
             self.carry_name(other.summary, text)
             self.carry_name(item.summary, text)
             other.summary = text
+            other.added_up = text if untouched else None
             names = (other.description or "").split(RECIPE_SEPARATOR)
             names += (item.description or "").split(RECIPE_SEPARATOR)
             other.description = (
@@ -556,6 +580,54 @@ class FoodPlanningStore:
             self.delete_items(SHOPPING, {item.uid})
             return other
         return None
+
+    @staticmethod
+    def _untouched(item: ShoppingItem) -> bool:
+        """Whether the text is what the sources say, not changed by the user."""
+        if item.added_up is not None:
+            return item.summary == item.added_up
+        texts = [t for source in item.sources.values() for t in source]
+        return texts in ([], [item.summary])
+
+    def take_off_shopping(self, recipe_uid: str, texts: list[str]) -> None:
+        """Take a dinner's ingredients off the list again.
+
+        What others need stays, and so do items the user changed or bought.
+        """
+        left = [name_key(t) for t in texts]
+        for item in self.open_items(SHOPPING):
+            mine = item.sources.get(recipe_uid, [])
+            kept = []
+            for text in mine:
+                if name_key(text) in left:
+                    left.remove(name_key(text))
+                else:
+                    kept.append(text)
+            if len(kept) == len(mine):
+                continue
+            untouched = self._untouched(item)
+            item.sources[recipe_uid] = kept
+            if not kept:
+                del item.sources[recipe_uid]
+                item.recipe_uids = [u for u in item.recipe_uids if u != recipe_uid]
+                recipe = self.get_recipe(recipe_uid)
+                names = (item.description or "").split(RECIPE_SEPARATOR)
+                item.description = (
+                    RECIPE_SEPARATOR.join(
+                        n for n in names if recipe is None or n != recipe.title
+                    )
+                    or None
+                )
+            if not untouched:
+                item.added_up = None
+                continue
+            rest = [t for source in item.sources.values() for t in source]
+            if not rest:
+                self.delete_items(SHOPPING, {item.uid})
+                continue
+            text = total(rest)
+            self.carry_name(item.summary, text)
+            item.summary = item.added_up = text
 
     def merge_duplicates(self) -> bool:
         """Add up open items that are the same thing. True if any were."""

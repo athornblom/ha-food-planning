@@ -182,6 +182,8 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
     const key = JSON.stringify([recipe, this._categories, this._week?.enabled, inWeek]);
     const unchanged = key === this._recipeKey;
     this._recipe = recipe;
+    // Cooked today: it counts once a day, so offer to undo instead.
+    this._justCooked = Boolean(recipe.last_cooked) && new Date(recipe.last_cooked).toDateString() === new Date().toDateString();
     this._recipeKey = key;
     // Don't throw away what the user is typing when data changes elsewhere.
     if (this._editing || unchanged) return;

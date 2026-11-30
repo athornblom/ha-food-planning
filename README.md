@@ -207,6 +207,9 @@ all. Nothing needs updating afterwards.
   ticked. Untick what you have at home; the rest goes on the shopping list.
   🏠 marks what you always have (salt, oil, spices): it starts unticked from
   then on.
+  What was added, bought or at home is remembered per dinner, so pressing it
+  again only asks about what is new. Removing a dinner takes its food off the
+  list again, except what you bought or changed.
 
 ### Erbjudanden (store offers, optional)
 

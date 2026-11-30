@@ -121,6 +121,7 @@ async def async_mark_cooked(
 ) -> None:
     """Remember a cooked recipe and tick it off the week."""
     data = entry.runtime_data
-    data.store.mark_cooked(recipe)
+    recorded = data.store.mark_cooked(recipe)
     await data.store.async_save()
-    data.planner.fire(EVENT_COOKED, {"recipe": recipe.title, "uid": recipe.uid})
+    if recorded:
+        data.planner.fire(EVENT_COOKED, {"recipe": recipe.title, "uid": recipe.uid})

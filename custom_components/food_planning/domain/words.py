@@ -57,9 +57,6 @@ PREPARATION = frozenset(
         "små",
         "mellanstor",
         "mellanstora",
-        "färsk",
-        "färska",
-        "färskt",
         "ca",
         "cirka",
     ]

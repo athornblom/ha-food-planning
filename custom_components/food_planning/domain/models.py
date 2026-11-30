@@ -80,7 +80,11 @@ class ShoppingItem:
     recipe_uids: list[str] = field(default_factory=list)
     # Recipe uid -> its ingredients in this item, so adding the recipe again
     # doesn't add them twice.
+    # What was there before anything was added to it has the key "".
     sources: dict[str, list[str]] = field(default_factory=dict)
+    # The text the sources were added up to. If it's not the item's text any
+    # more, the user has changed it, and it's theirs.
+    added_up: str | None = None
     uid: str = field(default_factory=_new_uid)
 
 
@@ -98,6 +102,10 @@ class WeekDinner:
     added: bool = False
     rolled_over: bool = False
     cooked_at: str | None = None
+    # Ingredients put on the shopping list for this dinner, and those the user
+    # said they have. Neither is asked about again.
+    shopped: list[str] = field(default_factory=list)
+    have: list[str] = field(default_factory=list)
 
 
 @dataclass
