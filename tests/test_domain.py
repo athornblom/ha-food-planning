@@ -76,6 +76,8 @@ def test_writing_and_reading_gives_the_same_amount():
         ("grädde", "crème fraiche", False),
         ("Mjölk 3 %", "Mjölk 0,5 %", False),
         ("Mjölk 3 %", "mjölk 3%", True),
+        ("färsk pasta", "pasta", False),
+        ("färsk basilika", "basilika", False),
         ("500", "500", False),
     ],
 )

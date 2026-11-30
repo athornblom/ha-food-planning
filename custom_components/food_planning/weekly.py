@@ -339,7 +339,10 @@ class WeeklyPlanner:
         plan = self._ensure_week()
         if new_week and plan.created is not None:
             return plan
-        plan.dinners = [d for d in plan.dinners if d.pinned or d.added or d.cooked_at]
+        # One that has been shopped for is kept too: the food is bought.
+        plan.dinners = [
+            d for d in plan.dinners if d.pinned or d.added or d.cooked_at or d.shopped
+        ]
         free = count - len([d for d in plan.dinners if d.cooked_at is None])
         picked = self._pick(plan, free) if free > 0 else []
         plan.dinners.extend(picked)
@@ -421,10 +424,18 @@ class WeeklyPlanner:
                 and (d.pinned or d.added)
                 and store.get_recipe(d.recipe_uid or "")
             ]
+            for dinner in store.week.dinners:
+                if dinner.cooked_at is None and not any(d is dinner for d in kept):
+                    self._take_off_shopping(dinner)
             for dinner in kept:
                 dinner.rolled_over = True
             store.week = WeekPlan(week=self.week, dinners=kept)
         return store.week
+
+    def _take_off_shopping(self, dinner: WeekDinner) -> None:
+        if dinner.recipe_uid:
+            self._store.take_off_shopping(dinner.recipe_uid, dinner.shopped)
+        dinner.shopped = []
 
     def add(self, recipe: Recipe) -> None:
         """Add a recipe the user picked. Kept until cooked."""
@@ -443,6 +454,9 @@ class WeeklyPlanner:
         """
         plan = self._store.week
         before = len(plan.dinners)
+        for dinner in plan.dinners:
+            if dinner.cooked_at is None and key in (dinner.recipe_uid, dinner.title):
+                self._take_off_shopping(dinner)
         plan.dinners = [
             d
             for d in plan.dinners
@@ -472,6 +486,7 @@ class WeeklyPlanner:
         )
         if index is None:
             return None
+        self._take_off_shopping(plan.dinners[index])
         if self._store.get_recipe(key) and key not in plan.removed:
             plan.removed.append(key)
         exclude = {d.recipe_uid for d in plan.dinners if d.recipe_uid}
@@ -526,36 +541,76 @@ class WeeklyPlanner:
                 best = (score, recipe)
         return best[1] if best else None
 
-    def shopping_rows(self) -> list[dict[str, Any]]:
-        """What the open dinners need, one row per product, to tick and buy."""
+    def _dinner_rows(self) -> dict[str, dict[str, Any]]:
+        """The open dinners' ingredients by product, what is settled apart."""
         store = self._store
-        on_list = {store.product_key(i.summary) for i in store.open_items(SHOPPING)}
+        by_hand = [
+            parse(i.summary).name
+            for i in store.open_items(SHOPPING)
+            if not i.recipe_uids and not parse(i.summary).amounts
+        ]
         rows: dict[str, dict[str, Any]] = {}
-        for _dinner, recipe in self.open_dinners():
+        for dinner, recipe in self.open_dinners():
+            # Also what was added from the recipe itself.
+            on_list = self._store.on_list_for(recipe)
+            settled = {name_key(t): 0 for t in recipe.ingredients}
+            for key in settled:
+                bought = [name_key(t) for t in dinner.shopped].count(key)
+                have = [name_key(t) for t in dinner.have].count(key)
+                settled[key] = max(bought, on_list.count(key)) + have
             for text in recipe.ingredients:
                 product = store.product_key(text)
                 # Optional ones, water and salt share a name: a row each.
-                key = name_key(text) if product == ALWAYS_AVAILABLE else product
+                optional = product == ALWAYS_AVAILABLE
+                key = name_key(text) if optional else product
                 row = rows.setdefault(
                     key,
                     {
                         "key": key,
-                        "texts": [],
+                        "open": [],
+                        "settled": [],
                         "recipes": [],
-                        "optional": product == ALWAYS_AVAILABLE,
+                        "optional": optional,
                         "staple": store.is_staple(text),
-                        "on_list": product != ALWAYS_AVAILABLE and product in on_list,
                         "section": store.product_section(text),
                     },
                 )
-                row["texts"].append(text)
+                name = parse(text).name
+                if settled[name_key(text)] > 0:
+                    settled[name_key(text)] -= 1
+                    row["settled"].append((dinner, recipe, text))
+                elif any(same_product(name, other) for other in by_hand):
+                    row["settled"].append((dinner, recipe, text))
+                else:
+                    row["open"].append((dinner, recipe, text))
                 if recipe.title not in row["recipes"]:
                     row["recipes"].append(recipe.title)
-        for row in rows.values():
-            row["text"] = self._row_text(row["texts"])
+        return rows
+
+    def shopping_rows(self) -> list[dict[str, Any]]:
+        """What the open dinners need, one row per product, to tick and buy.
+
+        A row shows what isn't settled yet. One where everything is (on the
+        list, bought, or at home) has "on_list" set and isn't preselected.
+        """
+        result = []
+        for row in self._dinner_rows().values():
+            texts = [t for _d, _r, t in row["open"] or row["settled"]]
+            result.append(
+                {
+                    "key": row["key"],
+                    "text": self._row_text(texts),
+                    "texts": texts,
+                    "recipes": row["recipes"],
+                    "optional": row["optional"],
+                    "staple": row["staple"],
+                    "on_list": not row["open"],
+                    "section": row["section"],
+                }
+            )
         order = list(SECTIONS)
         return sorted(
-            rows.values(),
+            result,
             key=lambda r: (
                 order.index(r["section"]) if r["section"] in order else len(order)
             ),
@@ -590,23 +645,33 @@ class WeeklyPlanner:
 
         The caller saves.
         """
-        wanted = {
-            name_key(text)
-            for row in self.shopping_rows()
-            if (
-                row["key"] in products
-                if products is not None
-                else not row["staple"] and not row["on_list"]
-            )
-            for text in row["texts"]
-        }
-        added = []
-        for _dinner, recipe in self.open_dinners():
-            chosen = [i for i in recipe.ingredients if name_key(i) in wanted]
-            added += self._store.add_recipe_to_shopping(
-                recipe, ingredients=chosen, merge=merge
-            )
-        return list({item.uid: item for item in added}.values())
+        added: dict[str, ShoppingItem] = {}
+        for row in self._dinner_rows().values():
+            chosen = not row["staple"] if products is None else row["key"] in products
+            if not chosen:
+                # Unticked: they have it. Staples are never asked about.
+                if products is not None and not row["staple"]:
+                    for dinner, _recipe, text in row["open"]:
+                        dinner.have.append(text)
+                continue
+            # A settled row that was ticked is wanted once more.
+            again = not row["open"] and products is not None
+            for dinner, recipe, text in row["settled"] if again else row["open"]:
+                items = self._store.add_recipe_to_shopping(
+                    recipe,
+                    ingredients=[text],
+                    merge=merge,
+                    # One more than is on the list, unless it was ticked again.
+                    times=1
+                    if again
+                    else 1 + self._store.on_list_for(recipe).count(name_key(text)),
+                )
+                added |= {item.uid: item for item in items}
+                if text in dinner.have:
+                    dinner.have.remove(text)
+                if not again or text not in dinner.shopped:
+                    dinner.shopped.append(text)
+        return list(added.values())
 
     def as_json(self) -> dict[str, Any] | None:
         """The plan for the dashboards and actions."""
