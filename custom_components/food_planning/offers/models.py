@@ -147,6 +147,14 @@ def parse_offer(data: dict[str, Any], store_id: str) -> Offer | None:
     return offer
 
 
+def _applies(offer: Offer, after: str) -> bool:
+    """Whether a "SPARA 9:00" is on the price. "PER KG" is, when the price is."""
+    if not re.match(r"\s*(?:kr)?\s*(?:per|/)\s*kg", after, re.IGNORECASE):
+        return "per kg" not in after.casefold()
+    compare = re.fullmatch(r"(\d+)(?:[:,.](\d{1,2}))? kr/kg", offer.comparison or "")
+    return compare is not None and _money(*compare.groups()) == offer.price
+
+
 def _set_discount(offer: Offer, pre_price: float | None, text: str) -> None:
     """The ordinary price and discount, only from what the flyer states.
 
@@ -158,7 +166,7 @@ def _set_discount(offer: Offer, pre_price: float | None, text: str) -> None:
     source: str | None = None
     if pre_price and pre_price > offer.price:
         ordinary, source = pre_price, "stated"
-    elif (match := _SAVE_RE.search(text)) and "per kg" not in text.casefold():
+    elif (match := _SAVE_RE.search(text)) and _applies(offer, text[match.end() :]):
         saving = _money(match.group(1), match.group(2))
         if 0 < saving < offer.price * 3:
             ordinary, source = offer.price + saving, "stated"

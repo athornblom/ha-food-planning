@@ -19,7 +19,9 @@ from .actions.shopping import async_shop
 from .ai.categorize import async_categorize_recipes
 from .const import (
     CONF_ADMIN_ONLY,
+    CONF_MERGE_SHOPPING,
     DEFAULT_ADMIN_ONLY,
+    DEFAULT_MERGE_SHOPPING,
     DOMAIN,
     SIGNAL_OFFERS_UPDATED,
     SIGNAL_RECIPES_UPDATED,
@@ -494,6 +496,9 @@ def ws_subscribe_item_offers(
             return
         store, lookup = data.store, data.offers
         items: dict[str, list[dict[str, Any]]] = {}
+        merging = (entry := loaded_entry(hass)) is None or entry.options.get(
+            CONF_MERGE_SHOPPING, DEFAULT_MERGE_SHOPPING
+        )
         if lookup is not None:
             for item in store.open_items(SHOPPING):
                 key = name_key(item.summary)
@@ -507,6 +512,7 @@ def ws_subscribe_item_offers(
                 {
                     "enabled": lookup is not None,
                     "items": items,
+                    "merging": merging,
                 },
             )
         )

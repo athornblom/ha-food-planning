@@ -157,11 +157,11 @@ def test_planning_uses_no_ai_and_varies(hass, store, planner):
         store.sections[f"{i} färs"] = "meat"
     store.recipes = [Recipe(f"Färs {i}", [f"{i} färs"]) for i in range(4)]
     store.recipes += [Recipe("Soppa", ["1 purjolök"]), Recipe("Gröt", ["2 dl gryn"])]
-    plan = asyncio.run(planner.async_plan(count=3))
+    asyncio.run(planner.async_plan(count=3))
     titles = [r.title for _, r in planner.suggestions()]
     assert len(titles) == 3
     assert sum(t.startswith("Färs") for t in titles) == 1
-    assert all(d.reason for d in plan.dinners)
+    assert all(s["reason"] for s in planner.as_json()["suggestions"])
     assert not hass.services.calls
 
 

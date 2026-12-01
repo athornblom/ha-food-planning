@@ -2,7 +2,7 @@
 import { offerTag } from "./offer-tag.js";
 import { RecipesElement } from "./recipes-element.js";
 import { DOMAIN, OFFER_STRINGS, STRINGS } from "./strings.js";
-import { QUICK_MINUTES, SHARED_CSS, el, errorMessage, formatMinutes, recipeImage } from "./ui.js";
+import { QUICK_MINUTES, SHARED_CSS, cornerButton, el, errorMessage, formatMinutes, recipeImage } from "./ui.js";
 
 /** Inhandlat, På listan and Förslag: from what to eat to having cooked it. */
 export class FoodPlanningKitchenCard extends RecipesElement {
@@ -17,8 +17,7 @@ export class FoodPlanningKitchenCard extends RecipesElement {
     this._o = OFFER_STRINGS[this._config.language] || OFFER_STRINGS.sv;
     this._status = el("p", { cls: "status", attrs: { hidden: "" } });
     this._box = el("div");
-    this._card = el("ha-card", {}, this._box, this._status);
-    this.shadowRoot.replaceChildren(el("style", { text: SHARED_CSS + CSS }), this._card);
+    this.shadowRoot.replaceChildren(el("style", { text: SHARED_CSS + CSS }), el("ha-card", {}, this._box, this._status));
     this._changed();
   }
 
@@ -46,8 +45,7 @@ export class FoodPlanningKitchenCard extends RecipesElement {
     }
     if (this._weeklyEnabled) sections.push(this._suggestions(suggestions));
     this._box.replaceChildren(...sections);
-    // Nothing to show, e.g. suggestions are off.
-    this._card.toggleAttribute("hidden", !sections.length);
+    if (!sections.length) this._box.append(el("p", { cls: "empty", text: t.nothingYet }));
   }
 
   _section(title, hint, rows, footer = null) {
@@ -81,8 +79,9 @@ export class FoodPlanningKitchenCard extends RecipesElement {
     return el("div", { cls: "row" }, lead, thumb, open, el("div", { cls: "acts" }, ...buttons));
   }
 
-  _button(text, label, message, cls = "icon") {
-    const button = el("button", { cls, text, attrs: { type: "button", title: label, "aria-label": label } });
+  _button(text, label, message, icon = null) {
+    const button = icon ? cornerButton(icon, text, label) : el("button", { text, attrs: { type: "button", title: label } });
+    button.className = icon ? "icon" : "secondary";
     button.addEventListener("click", () => this._call(message, button));
     return button;
   }
@@ -105,8 +104,8 @@ export class FoodPlanningKitchenCard extends RecipesElement {
     const t = this._t;
     const uid = meal.recipe_uid;
     return this._row(meal, [], [
-      this._button(`✓ ${t.cooked}`, t.cooked, { type: `${DOMAIN}/recipes/cooked`, uid }, "secondary"),
-      this._button("✕", t.removeReady, { type: `${DOMAIN}/meals/remove`, uid }),
+      this._button(`✓ ${t.cooked}`, t.cooked, { type: `${DOMAIN}/recipes/cooked`, uid }),
+      this._button("✕", t.removeReady, { type: `${DOMAIN}/meals/remove`, uid }, "mdi:close"),
     ]);
   }
 
@@ -115,7 +114,7 @@ export class FoodPlanningKitchenCard extends RecipesElement {
     return this._row(
       meal,
       [el("span", { text: t.bought(meal.bought, meal.count) })],
-      [this._button("✕", t.removeOnList, { type: `${DOMAIN}/meals/remove`, uid: meal.recipe_uid })]
+      [this._button("✕", t.removeOnList, { type: `${DOMAIN}/meals/remove`, uid: meal.recipe_uid }, "mdi:close")]
     );
   }
 
@@ -147,7 +146,7 @@ export class FoodPlanningKitchenCard extends RecipesElement {
       const deal = (item.deals || [])[0];
       if (deal) {
         const name = deal.product.charAt(0).toUpperCase() + deal.product.slice(1);
-        const tag = offerTag({ ...deal, deal: true }, this._o, { label: name });
+        const tag = offerTag(deal, this._o, { label: name, chain: true });
         tag.tabIndex = -1;
         tag.style.pointerEvents = "none";
         details.push(tag);
@@ -158,7 +157,7 @@ export class FoodPlanningKitchenCard extends RecipesElement {
       return this._row(
         item,
         details,
-        [this._button("↻", t.swap, change("swap")), this._button("✕", t.removeSuggestion, change("remove"))],
+        [this._button("↻", t.swap, change("swap"), "mdi:refresh"), this._button("✕", t.removeSuggestion, change("remove"), "mdi:close")],
         box
       );
     });
@@ -169,7 +168,7 @@ export class FoodPlanningKitchenCard extends RecipesElement {
 }
 
 const CSS = `
-      ha-card[hidden] { display: none; }
+      .empty { margin: 0; padding: 16px; color: var(--secondary-text-color); }
       section + section { border-top: 1px solid var(--divider-color); }
       header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; padding: 14px 16px 6px; }
       h2 { margin: 0; font-size: 18px; font-weight: 500; }
@@ -181,9 +180,11 @@ const CSS = `
       .open:focus-visible { outline: 2px solid var(--primary-color); border-radius: 4px; }
       .title { font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
       .meta { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; margin-top: 2px; font-size: 12px; color: var(--secondary-text-color); }
+      /* Long ones wrap inside the row. */
+      .meta .offer-tag { flex: 0 1 auto; flex-wrap: wrap; max-width: 100%; white-space: normal; gap: 0 4px; box-sizing: border-box; }
       .acts { display: flex; gap: 2px; align-items: center; flex: none; }
       .acts .secondary { padding: 6px 12px; font-size: 13px; white-space: nowrap; }
-      .icon { width: 36px; height: 36px; padding: 0; border-radius: 50%; font-size: 15px; background: transparent; color: var(--secondary-text-color); }
+      .icon { width: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: 20px; display: flex; align-items: center; justify-content: center; --mdc-icon-size: 22px; background: transparent; color: var(--secondary-text-color); }
       .icon:hover { background: var(--secondary-background-color); }
       footer { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 16px 14px; }
       footer .grow { flex: 1 1 auto; }

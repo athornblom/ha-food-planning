@@ -3,7 +3,7 @@ import { CATEGORY_ICONS, categoryColor, categoryLabel } from "./categories.js";
 import { offerScore } from "./offer-tag.js";
 import { RecipesElement } from "./recipes-element.js";
 import { DOMAIN, OFFER_STRINGS, STRINGS } from "./strings.js";
-import { QUICK_MINUTES, SHARED_CSS, URL_RE, el, errorMessage, formatMinutes, recipeImage } from "./ui.js";
+import { CHIP_ROW_CSS, QUICK_MINUTES, SHARED_CSS, URL_RE, el, errorMessage, formatMinutes, recipeImage } from "./ui.js";
 
 export class FoodPlanningCard extends RecipesElement {
   constructor() {
@@ -38,6 +38,7 @@ export class FoodPlanningCard extends RecipesElement {
     const style = el("style", {
       text:
         SHARED_CSS +
+        CHIP_ROW_CSS +
         `
       ha-card { padding: 16px; }
       h1 { margin: 0 0 12px; font-size: 20px; font-weight: 500; }
@@ -51,7 +52,7 @@ export class FoodPlanningCard extends RecipesElement {
         color: var(--primary-text-color); border: 1px solid var(--divider-color);
       }
       .chip.active { background: var(--primary-color); color: var(--text-primary-color, #fff); border-color: transparent; }
-      .categories { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+      .categories { margin-top: 8px; }
       .categories:empty { display: none; }
       .grid {
         display: grid; gap: 12px; margin-top: 16px;
@@ -65,8 +66,11 @@ export class FoodPlanningCard extends RecipesElement {
       .tile:hover, .tile:focus-visible { transform: translateY(-2px); }
       .tile:focus-visible { outline: 2px solid var(--primary-color); }
       .tile img, .tile .placeholder { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+      /* Inline images leave a gap under them, which moved titles out of line. */
+      .tile img { display: block; }
       .tile .badge { position: absolute; top: 8px; left: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
       .tile .badge { background: rgba(0, 0, 0, 0.65); color: #fff; }
+      .tile .badge.meal { top: 38px; }
       .tile .badge.time { left: auto; right: 8px; background: rgba(0, 0, 0, 0.65); color: #fff; }
       .tile .badge.time.quick { background: var(--primary-color); color: var(--text-primary-color, #fff); }
       .tile .name { padding: 8px 10px 4px; font-weight: 500; line-height: 1.25; }
@@ -144,14 +148,14 @@ export class FoodPlanningCard extends RecipesElement {
       this._renderGrid();
     });
     this._chips.append(this._offerChip);
-    this._categoryChips = el("div", { cls: "categories" });
+    this._categoryChips = el("div", { cls: "categories chip-row" });
     this._grid = el("div", { cls: "grid" });
     this._empty = el("p", { cls: "empty", attrs: { hidden: "" } });
 
     const card = el(
       "ha-card",
       {},
-      el("h1", { text: this._config.title || t.title }),
+      this._config.title === false ? null : el("h1", { text: this._config.title || t.title }),
       el("div", { cls: "add" }, this._input, this._addButton),
       this._status,
       el("div", { cls: "tools" }, this._searchInput, this._chips),
@@ -375,7 +379,7 @@ export class FoodPlanningCard extends RecipesElement {
     }
     if (recipe.meal) {
       const { state, bought, count } = recipe.meal;
-      tile.append(el("span", { cls: "badge", text: state === "ready" ? `✓ ${t.ready}` : `🛒 ${t.bought(bought, count)}` }));
+      tile.append(el("span", { cls: "badge meal", text: state === "ready" ? `✓ ${t.ready}` : `🛒 ${t.bought(bought, count)}` }));
     }
     tile.append(
       el("span", { cls: "name", text: recipe.title }),

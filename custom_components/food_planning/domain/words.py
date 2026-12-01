@@ -9,7 +9,7 @@ WORD = re.compile(r"[^\W\d_]+")
 _TOKEN = re.compile(r"\d+(?:[.,]\d+)?|[^\W\d_]+")
 # Plural and definite endings, longest first.
 _ENDINGS = ("orna", "erna", "arna", "or", "er", "ar", "na", "en", "et", "n", "r")
-_IRREGULAR = {"morötter": "morot", "rötter": "rot", "nötter": "nöt"}
+_IRREGULAR = {"dadlar": "dadel", "morötter": "morot", "rötter": "rot", "nötter": "nöt"}
 
 # How something is prepared or looks, which doesn't change what is bought.
 PREPARATION = frozenset(

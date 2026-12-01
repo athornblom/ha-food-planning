@@ -9,7 +9,7 @@ after: shopping for one is choosing it, the rest are replaced next week.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 import logging
 import random
@@ -75,18 +75,12 @@ EVENT_TYPES = [EVENT_PLANNED, EVENT_COOKED]
 
 TEXTS = {
     "sv": {
-        "quick": "snabb, {minutes} min",
         "long_ago": "inte lagad på länge",
         "never": "inte lagad än",
-        "deal": "{name} {discount} på {chain}",
-        "offer": "{name} på extrapris på {chain}",
     },
     "en": {
-        "quick": "quick, {minutes} min",
         "long_ago": "not cooked for a while",
         "never": "not cooked yet",
-        "deal": "{name} {discount} at {chain}",
-        "offer": "{name} on offer at {chain}",
     },
 }
 
@@ -118,23 +112,12 @@ def is_dinner(recipe: Recipe) -> bool:
     return bool(names & DINNER_CATEGORIES) or not names & OTHER_MEALS
 
 
-def format_discount(hit: OfferHit) -> str:
-    """ "−20 %", or the price when the discount isn't known."""
-    if hit.discount_percent is not None:
-        return f"−{hit.discount_percent} %"
-    price = f"{hit.price:.2f}".replace(".", ":").removesuffix(":00")
-    return f"{hit.pieces} för {price}" if hit.pieces > 1 else f"{price}:-"
-
-
 @dataclass
 class Candidate:
     """A recipe with its score and what speaks for it."""
 
     recipe: Recipe
     score: float
-    deals: list[tuple[str, OfferHit]] = field(default_factory=list)
-    offers: list[tuple[str, OfferHit]] = field(default_factory=list)
-    last_cooked: datetime | None = None
 
 
 class Suggestions:
@@ -279,7 +262,7 @@ class Suggestions:
             if recipe.total_minutes and recipe.total_minutes <= QUICK_MINUTES:
                 score += 1
             score += 0.5 if last_dt is None or now - last_dt > timedelta(days=45) else 0
-            cand = Candidate(recipe, score, last_cooked=last_dt)
+            cand = Candidate(recipe, score)
             if lookup is not None:
                 seen: set[str] = set()
                 bonus = 0.0
@@ -293,33 +276,18 @@ class Suggestions:
                     hit = hits[0]
                     main = store.product_section(text)
                     if is_deal(hit, min_discount):
-                        cand.deals.append((name, hit))
                         bonus += 2 if main in MAIN_SECTIONS else 0.7
                     else:
-                        cand.offers.append((name, hit))
                         bonus += 0.2
                 cand.score += min(bonus, 4)
             result.append(cand)
         result.sort(key=lambda c: c.score, reverse=True)
         return result
 
-    def reason(self, cand: Candidate) -> str:
-        """A short reason written in code, when the AI doesn't give one."""
-        texts = self._texts()
-        if cand.deals:
-            name, hit = max(cand.deals, key=lambda d: d[1].discount_percent or 0)
-            return texts["deal"].format(
-                name=name.capitalize(), discount=format_discount(hit), chain=hit.chain
-            )
-        recipe = cand.recipe
-        if recipe.total_minutes and recipe.total_minutes <= QUICK_MINUTES:
-            return texts["quick"].format(minutes=recipe.total_minutes).capitalize()
-        if cand.offers:
-            name, hit = cand.offers[0]
-            return texts["offer"].format(name=name.capitalize(), chain=hit.chain)
-        if cand.last_cooked is None:
-            return texts["never"].capitalize()
-        return texts["long_ago"].capitalize()
+    def reason(self, recipe: Recipe) -> str:
+        """What speaks for it, besides what is shown anyway (time, offers)."""
+        key = "long_ago" if self._store.last_eaten(recipe.uid) else "never"
+        return self._texts()[key].capitalize()
 
     # Making the plan
 
@@ -392,7 +360,7 @@ class Suggestions:
                 )
                 cands.remove(best)
                 used.append(self._main_product(best.recipe))
-                picked.append(Suggestion(best.recipe.uid, self.reason(best)))
+                picked.append(Suggestion(best.recipe.uid))
         return picked
 
     # Changes made by the user
@@ -420,7 +388,7 @@ class Suggestions:
         if not (cands := self.candidates(exclude)):
             del plan.dinners[index]
             return None
-        new = Suggestion(cands[0].recipe.uid, self.reason(cands[0]))
+        new = Suggestion(cands[0].recipe.uid)
         plan.dinners[index] = new
         return new
 
@@ -476,27 +444,31 @@ class Suggestions:
                     "recipe_uid": recipe.uid,
                     "title": recipe.title,
                     "total_minutes": recipe.total_minutes,
-                    "reason": suggestion.reason,
+                    "reason": self.reason(recipe),
                     "deals": [
-                        {"product": name, **hit.as_json()}
-                        for name, hit in self._deals(recipe)
+                        {"product": name, "deal": deal, **hit.as_json()}
+                        for name, hit, deal in self._offers(recipe)
                     ],
                 }
-                for suggestion, recipe in self.suggestions()
+                for _, recipe in self.suggestions()
             ],
         }
 
-    def _deals(self, recipe: Recipe) -> list[tuple[str, OfferHit]]:
+    def _offers(self, recipe: Recipe) -> list[tuple[str, OfferHit, bool]]:
+        """Its offers worth showing: real deals, then what it's built on."""
         lookup = self._entry.runtime_data.offers
         if lookup is None:
             return []
-        result = []
-        seen: set[str] = set()
+        result = {}
         for text in recipe.ingredients:
             name = self._store.product_name(text)
-            if name and name != ALWAYS_AVAILABLE and name not in seen:
-                seen.add(name)
-                hits = lookup.offers_for(name)
-                if hits and is_deal(hits[0], lookup.min_discount):
-                    result.append((name, hits[0]))
-        return result
+            if not name or name == ALWAYS_AVAILABLE or name in result:
+                continue
+            if not (hits := lookup.offers_for(name)):
+                continue
+            deal = is_deal(hits[0], lookup.min_discount)
+            main = self._store.product_section(text) in MAIN_SECTIONS
+            if deal or main:
+                result[name] = (not deal, not main, hits[0])
+        ordered = sorted(result.items(), key=lambda item: item[1][:2])
+        return [(name, hit, not weak) for name, (weak, _, hit) in ordered]

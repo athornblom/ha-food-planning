@@ -386,3 +386,75 @@ def test_ai_entity_can_be_cleared(tmp_path):
         assert entry.state.value == "loaded"
 
     run(tmp_path, scenario)
+
+
+@pytest.mark.filterwarnings("ignore::DeprecationWarning")
+def test_offers_follow_the_list(tmp_path):
+    async def scenario(hass, client):
+        from custom_components.food_planning.offers.coordinator import (
+            OffersCoordinator,
+            OffersData,
+            StoreInfo,
+        )
+        from custom_components.food_planning.offers.models import Offer
+
+        entry = hass.config_entries.async_entries("food_planning")[0]
+        coordinator = OffersCoordinator(hass, entry)
+        coordinator.store_ids = ["s"]
+        headings = ["KÖTTFÄRS", "SKIVAT SMÖRGÅSPÅLÄGG", "BRÖD"]
+        coordinator.data = OffersData(
+            stores={"s": StoreInfo("s", "ICA", "ICA")},
+            offers=[
+                Offer(str(n), "s", h, "", 10, 1, "", "") for n, h in enumerate(headings)
+            ],
+        )
+        entry.runtime_data.store.names |= {"2 ägg": "ägg", "bröd": "bröd"}
+        entry.runtime_data.offers = coordinator
+        coordinator._rebuild_index()
+        coordinator.async_start = lambda: None
+        unsub = entry.runtime_data.store.async_add_listener(
+            coordinator._on_store_changed
+        )
+
+        message_id = await client.send(type="food_planning/offers/subscribe")
+        event = (await client.receive("event", message_id))["event"]
+
+        def why(event):
+            return {o["heading"]: (o["on_list"], o["for"]) for o in event["offers"]}
+
+        assert event["enabled"]
+        assert why(event) == {
+            "KÖTTFÄRS": (True, ["Köttfärssås"]),
+            "SKIVAT SMÖRGÅSPÅLÄGG": (False, []),
+            "BRÖD": (False, []),
+        }
+        # It's sent again when the list changes.
+        await hass.services.async_call(
+            "todo",
+            "add_item",
+            {"entity_id": "todo.food_planning_shopping_list", "item": "Bröd"},
+            blocking=True,
+        )
+        event = (await client.receive("event", message_id))["event"]
+        assert why(event)["BRÖD"] == (True, [])
+
+        # Also when it's ticked off, which changes no product names.
+        await hass.services.async_call(
+            "todo",
+            "update_item",
+            {
+                "entity_id": "todo.food_planning_shopping_list",
+                "item": "500 g köttfärs",
+                "status": "completed",
+            },
+            blocking=True,
+        )
+        event = (await client.receive("event", message_id))["event"]
+        assert why(event)["KÖTTFÄRS"][0] is False
+
+        items = await client.subscribe("food_planning/offers/items/subscribe")
+        assert items["merging"] is True
+        assert "bröd" in items["items"]
+        unsub()
+
+    run(tmp_path, scenario)

@@ -323,8 +323,12 @@ class OffersCoordinator(DataUpdateCoordinator[OffersData]):
         await self._storage.async_remove()
 
     def _product_names(self) -> frozenset[str]:
+        """What's in the recipes and on the list now, not what once was."""
         store = self.config_entry.runtime_data.store
-        return frozenset(n for n in store.names.values() if n and n != ALWAYS_AVAILABLE)
+        texts = [t for r in store.recipes for t in r.ingredients]
+        texts += [i.summary for i in store.shopping]
+        names = {store.product_name(t) for t in texts}
+        return frozenset(n for n in names if n and n != ALWAYS_AVAILABLE)
 
     def _rebuild_index(self) -> None:
         """Match every offer against the household's product names."""

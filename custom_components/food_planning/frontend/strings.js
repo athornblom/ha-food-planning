@@ -28,6 +28,7 @@ export const STRINGS = {
     removeOnList: "Handla inte, ta bort från listan",
     suggestions: "Förslag",
     suggestionsHint: "Bocka i det ni vill äta.",
+    nothingYet: "Inget inhandlat än. Öppna ett recept och tryck på Handla.",
     shopChosen: (n) => (n ? `🛒 Handla valda (${n})` : "🛒 Handla valda"),
     swap: "Byt",
     removeSuggestion: "Föreslå inte den här veckan",
@@ -107,6 +108,7 @@ export const STRINGS = {
     removeOnList: "Don't shop, take off the list",
     suggestions: "Suggestions",
     suggestionsHint: "Tick what you want to eat.",
+    nothingYet: "Nothing bought yet. Open a recipe and press Shop.",
     shopChosen: (n) => (n ? `🛒 Shop for chosen (${n})` : "🛒 Shop for chosen"),
     swap: "Swap",
     removeSuggestion: "Don't suggest this week",
@@ -241,8 +243,8 @@ export const TIMER_STRINGS = {
 };
 
 export const NAV_STRINGS = {
-  sv: { shopping: "Inköpslista", recipes: "Recept", offers: "Erbjudanden" },
-  en: { shopping: "Shopping list", recipes: "Recipes", offers: "Offers" },
+  sv: { dinners: "Middagar", shopping: "Inköpslista", recipes: "Recept", offers: "Erbjudanden" },
+  en: { dinners: "Dinners", shopping: "Shopping list", recipes: "Recipes", offers: "Offers" },
 };
 
 export const LIST_STRINGS = {
@@ -275,8 +277,9 @@ export const OFFERS_VIEW_STRINGS = {
     search: "Sök vara, t.ex. kyckling",
     allStores: "Alla butiker",
     onlyDiscount: "Bara rabatt",
-    onlyYours: "⭐ I era recept",
-    yours: "⭐ Ni brukar köpa",
+    inRecipes: "I era recept",
+    onList: "🛒 På er lista",
+    forDinner: (titles) => `🍽 Till ${titles.join(", ")}`,
     none: "Inga erbjudanden matchar.",
     off: "Erbjudanden är avstängt. Slå på det under Food Planning → Konfigurera.",
     loading: "Hämtar erbjudanden…",
@@ -291,8 +294,9 @@ export const OFFERS_VIEW_STRINGS = {
     search: "Search, e.g. chicken",
     allStores: "All stores",
     onlyDiscount: "Discount only",
-    onlyYours: "⭐ In your recipes",
-    yours: "⭐ You usually buy",
+    inRecipes: "In your recipes",
+    onList: "🛒 On your list",
+    forDinner: (titles) => `🍽 For ${titles.join(", ")}`,
     none: "No offers match.",
     off: "Offers are turned off. Turn them on under Food Planning → Configure.",
     loading: "Fetching offers…",
@@ -316,11 +320,13 @@ export const OFFERS_VIEW_STRINGS = {
  */
 export const DASHBOARD_STRINGS = {
   sv: {
+    dinners: "Middagar",
     shopping: "Inköpslista",
     recipes: "Recept",
     offers: "Erbjudanden",
   },
   en: {
+    dinners: "Dinners",
     shopping: "Shopping list",
     recipes: "Recipes",
     offers: "Offers",
