@@ -36,9 +36,9 @@ export function offerTag(offer, o, { label = "", chain = false } = {}) {
   const tag = el("button", { cls: `offer-tag${offer.deal ? "" : " weak"}`, attrs: { type: "button" } });
   const parts = [`🏷${label ? ` ${label}` : ""} ${offerPrice(offer, o)}`];
   tag.append(document.createTextNode(parts.join("")));
-  if (offer.discount_percent) tag.append(document.createTextNode(" "), el("b", { text: `−${offer.discount_percent} %` }));
-  if (offer.member) tag.append(document.createTextNode(` ${o.plus}`));
-  if (chain && offer.chain) tag.append(document.createTextNode(` ${offer.chain}`));
+  if (offer.discount_percent) tag.append(el("b", { text: `−${offer.discount_percent} %` }));
+  if (offer.member) tag.append(el("span", { text: o.plus }));
+  if (chain && offer.chain) tag.append(el("span", { text: `· ${offer.chain}` }));
   tag.title = `${offer.store}: ${offer.heading}`;
   return tag;
 }

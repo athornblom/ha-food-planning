@@ -85,8 +85,8 @@ export const SHARED_CSS = `
   .cat.dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--cat); }
   .time { white-space: nowrap; }
   .offer-tag {
-    font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 0;
-    font-size: 12px; font-weight: 600; line-height: 1.4; padding: 1px 7px; border-radius: 4px;
+    font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+    font-size: 12px; font-weight: 600; line-height: 1.4; padding: 1px 7px; border-radius: 4px; text-align: left;
     background: #ffd21f; color: #2a2100; border: none; white-space: nowrap; flex: none;
   }
   .offer-tag b { color: #c62828; font-weight: 700; }
@@ -99,6 +99,13 @@ export const SHARED_CSS = `
   .offer-pop .r { display: flex; justify-content: space-between; gap: 12px; }
   .offer-pop .r > :last-child { text-align: right; }
   .offer-pop .k { color: var(--secondary-text-color); }
+`;
+
+/** A row of chips to swipe sideways, instead of several rows. */
+export const CHIP_ROW_CSS = `
+  .chip-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+  .chip-row::-webkit-scrollbar { display: none; }
+  .chip-row > * { flex: none; white-space: nowrap; }
 `;
 
 /** Round icon button for the recipe view's corner; HA's mdi icon if available. */

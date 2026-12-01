@@ -6,7 +6,7 @@ import { SHARED_CSS, el, errorMessage, findListEntity, nameKey } from "./ui.js";
 /**
  * The shopping list, on top of the integration's to-do
  * entity. Uses Home Assistant's to-do API, so it stays in sync with Assist,
- * the companion app and the AI merging.
+ * the companion app and the merging.
  *
  *   type: custom:food-planning-list-card
  *   list: shopping
@@ -87,6 +87,7 @@ export class FoodPlanningListCard extends HTMLElement {
     this._offersUnsub = this._hass.connection.subscribeMessage(
       (msg) => {
         this._offers = msg.enabled ? msg : null;
+        this._merging = msg.merging !== false;
         this._render();
       },
       { type: `${DOMAIN}/offers/items/subscribe` }
@@ -220,7 +221,7 @@ export class FoodPlanningListCard extends HTMLElement {
       toolbar.childElementCount ? toolbar : null,
       this._status,
       ...content,
-      el("p", { cls: "note", text: t.merging })
+      this._merging === false ? null : el("p", { cls: "note", text: t.merging })
     );
     // Updates arrive while typing (another device, a merge); keep the text.
     const focused = this.shadowRoot.activeElement;

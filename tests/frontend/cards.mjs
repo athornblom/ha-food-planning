@@ -32,9 +32,9 @@ for(const lang of['sv','en']){
  const hass={entities:{a:{platform:'food_planning',translation_key:'shopping_list',entity_id:'todo.x'},b:{platform:'food_planning',translation_key:'offers_source'}},callWS:async m=>{calls.push(m);if(m.type.endsWith('meals/rows'))return{rows:rows.map(r=>({...r}))};if(m.type.endsWith('meals/shop'))return{added:m.products.length};return{response:{added:1}}},connection:{subscribeMessage:async(cb,m)=>{(subs[m.type]??=[]).push(cb);return()=>{}}}};
  const mk=(tag,cfg)=>{const e=document.createElement(tag);e.setConfig({language:lang,...cfg});e.hass=hass;body.append(e);return e};
  const S=reg.get('ll-strategy-dashboard-food-planning');const dash=await S.generate({language:lang},hass);
- assert(dash.views.map(v=>v.path).join()==='recept,inkopslista,erbjudanden',lang+' views '+dash.views.map(v=>v.path));
+ assert(dash.views.map(v=>v.path).join()==='recept,middagar,inkopslista,erbjudanden',lang+' views '+dash.views.map(v=>v.path));
  for(const v of dash.views)for(const c of v.sections[0].cards){assert(reg.has(c.type.replace('custom:','')),lang+' card exists '+c.type);mk(c.type.replace('custom:',''),c)}
- const DATA={recipes:[rec,{...rec,uid:'r2',title:'Soppa',meal:{state:'ready',bought:2,count:2}},{...rec,uid:'r3',title:'Gryta',meal:{state:'on_list',bought:1,count:3}}],kitchen:{ready:[{recipe_uid:'r2',title:'Soppa',total_minutes:20,bought:2,count:2}],on_list:[{recipe_uid:'r3',title:'Gryta',bought:1,count:3}],suggestions:[{recipe_uid:'r1',title:'Sås',reason:'Snabb',total_minutes:20,deals:[]}]},weekly_enabled:true,offers_enabled:true,categories:['Middag'],category_descriptions:{}};
+ const DATA={recipes:[rec,{...rec,uid:'r2',title:'Soppa',meal:{state:'ready',bought:2,count:2}},{...rec,uid:'r3',title:'Gryta',meal:{state:'on_list',bought:1,count:3}}],kitchen:{ready:[{recipe_uid:'r2',title:'Soppa',total_minutes:20,bought:2,count:2}],on_list:[{recipe_uid:'r3',title:'Gryta',bought:1,count:3}],suggestions:[{recipe_uid:'r1',title:'Sås',reason:'Inte lagad än',total_minutes:20,deals:[{product:'kyckling',deal:false,price:140,pieces:2,chain:'ICA Kvantum',store:'ICA',heading:'Kyckling',discount_percent:null}]}]},weekly_enabled:true,offers_enabled:true,categories:['Middag'],category_descriptions:{}};
  const card=mk('food-planning-card',{});await tick();
  for(const cb of subs['food_planning/recipes/subscribe'])cb(DATA);
  const wk=mk('food-planning-kitchen-card',{});await tick();
@@ -42,6 +42,7 @@ for(const lang of['sv','en']){
  const btn=(root,re)=>root.all().find(n=>n.tag==='button'&&re.test(n.textContent));
  const text=wk._box.textContent;
  assert(['Soppa','Gryta','Sås'].every((x,i,a)=>i===0||text.indexOf(a[i-1])<text.indexOf(x)),lang+' bought, on the list, suggestions in order');
+ {const tag=wk.all().find(n=>n._cls.has('offer-tag'));assert(tag&&tag._cls.has('weak')&&/Kyckling 2 (för|for) 140/.test(tag.textContent)&&/ICA Kvantum/.test(tag.textContent),lang+' faded price tag without a stated discount');assert(!/Inte lagad/.test(wk._box.textContent),lang+' no text beside the tag');}
  assert(/1 (av|of) 3/.test(text),lang+' shows how far');
  await btn(wk,/Lagad|Cooked/).click();assert(calls.at(-1).type==='food_planning/recipes/cooked'&&calls.at(-1).uid==='r2',lang+' cooked from the row');
  const removes=wk.all().filter(n=>n.tag==='button'&&n._t==='✕');
@@ -76,9 +77,26 @@ for(const lang of['sv','en']){
  await cooked().click();assert(calls.at(-1).undo===false&&/Ångra|Undo/.test(cooked().textContent),lang+' cooked then undo shown');
  await cooked().click();assert(calls.at(-1).undo===true&&!/Ångra|Undo/.test(cooked().textContent),lang+' undone');
  d.close();
+ {const off=mk('food-planning-offers-card',{title:false});await tick();
+ const base={store:'Willys',chain:'Willys',price:26,pieces:2,unit_price:13,description:'',valid_until:'2026-12-06T22:59:59Z',store_id:'s',products:[]};
+ for(const cb of subs['food_planning/offers/subscribe'])cb({enabled:true,min_discount:10,stores:[{id:'s',title:'Willys'}],offers:[
+ {...base,id:'1',heading:'LÄSK',discount_percent:37,ordinary_price:62,discount_source:'stated',on_list:false,for:[],in_recipes:false},
+ {...base,id:'2',heading:'LAX',on_list:false,for:['Laxgryta'],in_recipes:true},
+ {...base,id:'3',heading:'SMÖR',on_list:true,for:[],in_recipes:false}]});
+ const heads=()=>off._grid.all().filter(n=>n._cls.has('head')).map(n=>n._t).join();
+ assert(heads()==='SMÖR,LAX,LÄSK',lang+' list, dinners, then discount: '+heads());
+ const why=off._grid.all().filter(n=>n._cls.has('why')).map(n=>n._t);
+ assert(why.length===2&&/lista|list/.test(why[0])&&/Laxgryta/.test(why[1]),lang+' says why: '+why);
+ assert(!/brukar|usually/.test(off._grid.textContent),lang+' claims nothing about habits');
+ assert(off._grid.all().filter(n=>n._cls.has('add')).length===2,lang+' no + on what is on the list');
+ assert(!off.all().some(n=>n.tag==='h1'),lang+' no title twice');
+ await btn(off,/I era recept|In your recipes/).click();assert(heads()==='LAX',lang+' in your recipes');}
  const list=mk('food-planning-list-card',{list:'shopping'});await tick();
  for(const cb of subs['todo/item/subscribe'])cb({items:[{uid:'1',summary:'Mjölk',status:'needs_action'},{uid:'2',summary:'Bröd',status:'completed'}]});
  const L=list.shadowRoot.textContent;assert(!/Hemma|home/i.test(L.replace(/@media[^]*?}/g,'').replace(/[^]*\.savings[^}]*}/,'')),lang+' list has no Hemma');
+ assert(/slås ihop|merged/.test(list.shadowRoot.textContent),lang+' says duplicates are merged');
+ for(const cb of subs['food_planning/offers/items/subscribe'])cb({enabled:false,items:{},merging:false});
+ assert(!/slås ihop|merged auto/.test(list.shadowRoot.textContent),lang+' but not when that is off');
  assert(list.all().some(n=>n.tag==='button'&&/Rensa|Clear/.test(n.textContent)),lang+' clear basket');
  body.children=[];
 }
@@ -87,6 +105,13 @@ const S=await import(pathToFileURL(path.join(dir,'strings.js')));
 for(const [name,set] of Object.entries(S)){if(typeof set!=='object')continue;assert(JSON.stringify(Object.keys(set.sv))===JSON.stringify(Object.keys(set.en)),name+' same keys in both languages');}
 for(const f of fs.readdirSync(from)){if(f==='strings.js')continue;const src=fs.readFileSync(new URL(f,from),'utf8');const all=new Set(Object.values(S).filter(x=>typeof x==='object').flatMap(x=>[...Object.keys(x.sv),...Object.keys(x.sv.shopping??{})]));
  for(const m of src.matchAll(/\b(?:t|tt|this\._t|this\._o)\.([a-z]\w+)/g))if(!all.has(m[1]))assert(false,f+' uses missing text '+m[1]);}
+// Middagar says what to do when there is nothing.
+{const k=document.createElement('food-planning-kitchen-card');k.setConfig({});k._recipes=[];k._kitchen={ready:[],on_list:[],suggestions:[]};k._weeklyEnabled=false;k._changed();assert(/Inget inhandlat/.test(k._box.textContent),'empty Middagar');}
+// The four tabs fit: Roboto Medium is at most 0.62 em per letter on average.
+for(const [vw,lang] of [[320,'sv'],[360,'sv'],[412,'sv'],[320,'en'],[360,'en']]){const font=Math.min(13,Math.max(11,vw*0.034));
+ const S2=await import(pathToFileURL(path.join(dir,'strings.js')));const tabs=Object.values(S2.NAV_STRINGS[lang]);
+ const need=tabs.reduce((w,x)=>w+x.length*font*0.58+8,0)+3*2+8+2;const have=vw-16;
+ assert(need<=have,`tabs at ${vw}px (${lang}): ${Math.round(need)} of ${have}`);}
 // Opens on the recipes, or the last tab while there's something to buy.
 for(const [state,expect] of [['0',null],['3','/dashboard-mat/inkopslista'],[undefined,null]]){
  ls.set('food_planning.last_view:/dashboard-mat','inkopslista');let went=null;window.location.pathname='/dashboard-mat/recept';window.history.replaceState=(a,b,p)=>{went=p};

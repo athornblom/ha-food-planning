@@ -27,12 +27,11 @@ export class FoodPlanningDashboardStrategy extends HTMLElement {
     });
     return {
       views: [
-        view(t.recipes, "recept", [
-          { type: "custom:food-planning-kitchen-card", ...lang },
-          { type: "custom:food-planning-card", title: t.recipes, ...lang },
-        ]),
-        view(t.shopping, "inkopslista", { type: "custom:food-planning-list-card", list: "shopping", ...lang }),
-        ...(offersEnabled(hass) ? [view(t.offers, "erbjudanden", { type: "custom:food-planning-offers-card", ...lang })] : []),
+        // The tab and the header already say which view it is.
+        view(t.recipes, "recept", { type: "custom:food-planning-card", title: false, ...lang }),
+        view(t.dinners, "middagar", { type: "custom:food-planning-kitchen-card", ...lang }),
+        view(t.shopping, "inkopslista", { type: "custom:food-planning-list-card", list: "shopping", title: false, ...lang }),
+        ...(offersEnabled(hass) ? [view(t.offers, "erbjudanden", { type: "custom:food-planning-offers-card", title: false, ...lang })] : []),
       ],
     };
   }

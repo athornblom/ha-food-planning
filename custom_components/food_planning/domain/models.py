@@ -114,7 +114,6 @@ class Suggestion:
     """A recipe suggested for the week."""
 
     recipe_uid: str
-    reason: str | None = None
 
 
 @dataclass

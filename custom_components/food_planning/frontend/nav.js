@@ -4,6 +4,7 @@ import { el, findListEntity, offersEnabled } from "./ui.js";
 
 export const NAV_ITEMS = [
   { key: "recipes", path: "recept", icon: "📖" },
+  { key: "dinners", path: "middagar", icon: "🍽" },
   { key: "shopping", path: "inkopslista", icon: "🛒" },
   { key: "offers", path: "erbjudanden", icon: "🏷", offers: true },
 ];
@@ -130,7 +131,9 @@ export class FoodPlanningNav extends HTMLElement {
       food-planning-timers { margin-top: 8px; }
       @media (max-width: 560px) {
         .icon { display: none; }
-        button { padding: 10px 4px; font-size: 13px; }
+        nav { gap: 2px; }
+        /* As wide as their text: four equal ones are too narrow for Erbjudanden. */
+        button { flex: 1 1 auto; padding: 10px 4px; font-size: clamp(11px, 3.4vw, 13px); white-space: nowrap; }
       }
     `,
     });

@@ -1,7 +1,7 @@
 /* Every offer at the stores. */
 import { formatKr, formatOfferDate, offerTag } from "./offer-tag.js";
 import { DOMAIN, OFFERS_VIEW_STRINGS, OFFER_STRINGS } from "./strings.js";
-import { SHARED_CSS, el, errorMessage, findListEntity, safeUrl } from "./ui.js";
+import { CHIP_ROW_CSS, SHARED_CSS, el, errorMessage, findListEntity, safeUrl } from "./ui.js";
 
 export const OFFERS_PAGE = 60;
 
@@ -76,11 +76,12 @@ export class FoodPlanningOffersCard extends HTMLElement {
     const style = el("style", {
       text:
         SHARED_CSS +
+        CHIP_ROW_CSS +
         `
       ha-card { padding: 16px; }
       h1 { margin: 0; font-size: 20px; font-weight: 500; }
       .summary { margin: 4px 0 12px; font-size: 13px; color: var(--secondary-text-color); }
-      .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+      .chips { margin-top: 10px; }
       .chip {
         padding: 6px 12px; font-size: 13px; background: transparent;
         color: var(--primary-text-color); border: 1px solid var(--divider-color);
@@ -92,7 +93,6 @@ export class FoodPlanningOffersCard extends HTMLElement {
         display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; padding: 10px;
         border-radius: var(--fp-radius); background: var(--secondary-background-color); align-items: start;
       }
-      .offer.yours { box-shadow: inset 0 0 0 2px color-mix(in srgb, #ffd21f 70%, transparent); }
       .offer img, .offer .placeholder {
         width: 72px; height: 72px; object-fit: contain; border-radius: 8px; background: #fff; font-size: 28px;
       }
@@ -103,7 +103,7 @@ export class FoodPlanningOffersCard extends HTMLElement {
       .offer .price { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; }
       .offer .ord { font-size: 12px; color: var(--secondary-text-color); }
       .offer .where { font-size: 12px; color: var(--secondary-text-color); }
-      .offer .mine { font-size: 12px; color: var(--primary-color); }
+      .offer .why { font-size: 13px; font-weight: 500; color: var(--primary-color); overflow-wrap: anywhere; }
       .offer .row { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
       .offer .add {
         width: 30px; height: 30px; padding: 0; border-radius: 50%; flex: none;
@@ -120,7 +120,7 @@ export class FoodPlanningOffersCard extends HTMLElement {
       this._limit = OFFERS_PAGE;
       this._renderList();
     });
-    this._chips = el("div", { cls: "chips" });
+    this._chips = el("div", { cls: "chips chip-row" });
     this._status = el("p", { cls: "status", attrs: { hidden: "" } });
     this._grid = el("div", { cls: "grid" });
     this._more = el("button", { cls: "secondary more", attrs: { hidden: "" } });
@@ -132,7 +132,7 @@ export class FoodPlanningOffersCard extends HTMLElement {
     const card = el(
       "ha-card",
       {},
-      el("h1", { text: this._config.title || t.title }),
+      this._config.title === false ? null : el("h1", { text: this._config.title || t.title }),
       this._summary,
       this._searchInput,
       this._chips,
@@ -156,11 +156,12 @@ export class FoodPlanningOffersCard extends HTMLElement {
       });
       return node;
     };
+    // Swiped sideways: what to show first, then where.
     this._chips.replaceChildren(
-      chip(t.allStores, this._store === null, () => (this._store = null)),
-      ...stores.map((s) => chip(s.title, this._store === s.id, () => (this._store = s.id))),
       chip(`🏷 ${t.onlyDiscount}`, this._onlyDiscount, () => (this._onlyDiscount = !this._onlyDiscount), "discount"),
-      chip(t.onlyYours, this._onlyYours, () => (this._onlyYours = !this._onlyYours))
+      chip(t.inRecipes, this._onlyYours, () => (this._onlyYours = !this._onlyYours)),
+      chip(t.allStores, this._store === null, () => (this._store = null)),
+      ...stores.map((s) => chip(s.title, this._store === s.id, () => (this._store = s.id)))
     );
   }
 
@@ -183,17 +184,19 @@ export class FoodPlanningOffersCard extends HTMLElement {
     this._summary.textContent = t.summary(data.offers.length, stores.length, until ? formatOfferDate(until, this._o.lang) : "");
     this._renderChips(stores);
     const minDiscount = data.min_discount ?? 10;
+    // On the list, then for the dinners, then the rest by discount.
+    const rank = (o) => (o.on_list ? 2 : o.for?.length ? 1 : 0);
     const shown = data.offers
       .filter((o) => {
         if (this._store && o.store_id !== this._store) return false;
         if (this._onlyDiscount && !(o.discount_percent >= minDiscount)) return false;
-        if (this._onlyYours && !(o.products || []).length) return false;
+        if (this._onlyYours && !o.in_recipes) return false;
         if (!this._search) return true;
         return `${o.heading} ${o.description} ${(o.products || []).join(" ")}`.toLowerCase().includes(this._search);
       })
       .sort(
         (a, b) =>
-          (b.products?.length ? 1 : 0) - (a.products?.length ? 1 : 0) ||
+          rank(b) - rank(a) ||
           (b.discount_percent || 0) - (a.discount_percent || 0) ||
           a.unit_price - b.unit_price
       );
@@ -240,16 +243,17 @@ export class FoodPlanningOffersCard extends HTMLElement {
         add.disabled = false;
       }
     });
+    const why = o.on_list ? t.onList : o.for?.length ? t.forDinner(o.for) : "";
     const body = el(
       "div",
       { cls: "body" },
-      el("div", { cls: "row" }, el("span", { cls: "head", text: o.heading }), add),
+      el("div", { cls: "row" }, el("span", { cls: "head", text: o.heading }), o.on_list ? null : add),
       o.description ? el("div", { cls: "desc", text: o.description }) : null,
       price,
       extras.length ? el("div", { cls: "where", text: extras.join(" · ") }) : null,
       el("div", { cls: "where", text: where }),
-      (o.products || []).length ? el("div", { cls: "mine", text: `${t.yours}: ${o.products.join(", ")}` }) : null
+      why ? el("div", { cls: "why", text: why }) : null
     );
-    return el("div", { cls: `offer${(o.products || []).length ? " yours" : ""}` }, image, body);
+    return el("div", { cls: "offer" }, image, body);
   }
 }
