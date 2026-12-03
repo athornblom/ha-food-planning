@@ -1,6 +1,6 @@
 /* "Have this already?" before shopping. */
 import { DOMAIN } from "./strings.js";
-import { SHARED_CSS, el, errorMessage } from "./ui.js";
+import { SHARED_CSS, el, errorMessage, lockScroll } from "./ui.js";
 
 /** "Have this already?": everything the recipes need, ticked, to add to the list. */
 export class FoodPlanningShopCheck extends HTMLElement {
@@ -22,12 +22,15 @@ export class FoodPlanningShopCheck extends HTMLElement {
   }
 
   connectedCallback() {
+    this._unlock = lockScroll();
     document.addEventListener("keydown", this._onKey);
     this._render();
     this._load();
   }
 
   disconnectedCallback() {
+    this._unlock?.();
+    this._unlock = null;
     document.removeEventListener("keydown", this._onKey);
   }
 
@@ -116,6 +119,7 @@ export class FoodPlanningShopCheck extends HTMLElement {
         `
       .backdrop {
         position: fixed; inset: 0; z-index: 9999; background: rgba(0, 0, 0, 0.55);
+        overscroll-behavior: contain;
         display: flex; align-items: flex-start; justify-content: center; padding: 24px 12px; box-sizing: border-box;
       }
       .panel {
@@ -128,7 +132,7 @@ export class FoodPlanningShopCheck extends HTMLElement {
       footer .grow { flex: 1; }
       h2 { margin: 0; font-size: 20px; font-weight: 500; }
       .hint { margin: 4px 0 0; font-size: 13px; color: var(--secondary-text-color); }
-      ul { list-style: none; margin: 0; padding: 0 18px; overflow-y: auto; }
+      ul { list-style: none; margin: 0; padding: 0 18px; overflow-y: auto; overscroll-behavior: contain; }
       li { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--divider-color); }
       label { flex: 1; min-width: 0; display: flex; gap: 12px; align-items: center; padding: 8px 0; cursor: pointer; }
       label input { width: 22px; height: 22px; flex: none; accent-color: var(--primary-color); }

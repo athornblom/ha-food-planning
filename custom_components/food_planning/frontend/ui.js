@@ -108,6 +108,28 @@ export const CHIP_ROW_CSS = `
   .chip-row > * { flex: none; white-space: nowrap; }
 `;
 
+let scrollLocks = 0;
+let scrollKept = null;
+
+/**
+ * Keep the page behind a full-screen view from scrolling. Returns the
+ * function that lets it go. Views on top of each other each hold one.
+ */
+export function lockScroll() {
+  const root = document.documentElement;
+  if (scrollLocks++ === 0) {
+    scrollKept = [root.style.overflow, document.body.style.overflow];
+    root.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+  }
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    if (--scrollLocks === 0) [root.style.overflow, document.body.style.overflow] = scrollKept;
+  };
+}
+
 /** Round icon button for the recipe view's corner; HA's mdi icon if available. */
 export function cornerButton(icon, fallback, label) {
   const button = el("button", { attrs: { type: "button", "aria-label": label, title: label } });
