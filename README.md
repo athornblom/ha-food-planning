@@ -131,6 +131,7 @@ type: custom:food-planning-card
   schalottenlökar" → "schalottenlök"), so the same product in different
   recipes is bought together. The AI is only asked about texts it hasn't
   seen before.
+- On a phone, pull the recipe down from the top to close it.
 - **🍳 Matlagningsläge** keeps the screen on while the recipe is open
   (browser Wake Lock; needs Home Assistant opened over https).
 - **Lagad** remembers when you cooked a recipe, at most once a day. It shows
