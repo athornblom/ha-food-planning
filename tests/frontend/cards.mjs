@@ -138,8 +138,9 @@ const btn=(root,re)=>root.all().find(n=>n.tag==='button'&&re.test(n.textContent)
  const touch=async(bd,type,y,at,n=1)=>{let prevented=false;for(const f of bd.listeners[type]||[])f({touches:Array.from({length:type==='touchend'?0:n},()=>({clientY:y})),timeStamp:at,preventDefault(){prevented=true}});return prevented};
  const pull=async(bd,ys,step=50,n=1)=>{await touch(bd,'touchstart',ys[0],0,n);let p=false;for(let i=1;i<ys.length;i++)p=await touch(bd,'touchmove',ys[i],i*step,n)||p;await touch(bd,'touchend',0,ys.length*step);return p};
  let {d,bd,panel}=open();
- await touch(bd,'touchstart',100,0);await touch(bd,'touchmove',140,50);const p1=await touch(bd,'touchmove',200,100);
- assert(p1&&panel.style.transform==='translateY(100px)','the view follows the finger: '+panel.style.transform);await touch(bd,'touchend',0,150);
+ // Slowly, or it would be a flick.
+ await touch(bd,'touchstart',100,0);await touch(bd,'touchmove',140,200);const p1=await touch(bd,'touchmove',200,400);
+ assert(p1&&panel.style.transform==='translateY(100px)','the view follows the finger: '+panel.style.transform);await touch(bd,'touchend',0,600);
  await new Promise(r=>setTimeout(r,250));assert(c._dialog===d&&panel.style.transform==='','a short slow pull snaps back');
  await pull(bd,[100,200,300,400]);await new Promise(r=>setTimeout(r,250));assert(c._dialog===null,'a long pull closes');
  ({d,bd,panel}=open());await pull(bd,[100,110,150],20);await new Promise(r=>setTimeout(r,250));assert(c._dialog===null,'a quick flick closes');
