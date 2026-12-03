@@ -28,7 +28,13 @@ from .const import (
     SIGNAL_TIMERS_UPDATED,
 )
 from .data import FoodPlanningConfigEntry, FoodPlanningData, loaded_entry
-from .domain.models import ALWAYS_AVAILABLE, SHOPPING, Recipe, name_key
+from .domain.models import (
+    ALWAYS_AVAILABLE,
+    SHOPPING,
+    STATUS_COMPLETED,
+    Recipe,
+    name_key,
+)
 from .offer_lookup import OfferLookup, is_deal
 from .sources.images import image_url
 from .store import FoodPlanningStore
@@ -52,6 +58,7 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_shop)
     websocket_api.async_register_command(hass, ws_remove_meal)
     websocket_api.async_register_command(hass, ws_set_staple)
+    websocket_api.async_register_command(hass, ws_finish_shopping)
 
 
 def _current_data(hass: HomeAssistant) -> FoodPlanningData | None:
@@ -473,6 +480,26 @@ async def ws_set_staple(
     store.set_staple(msg["product"], msg["staple"])
     await store.async_save()
     connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/shopping/finish"})
+@websocket_api.async_response
+async def ws_finish_shopping(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Done shopping: take away what's ticked off. Says what's bought now."""
+    if (entry := loaded_entry(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Food Planning is not loaded")
+        return
+    store = entry.runtime_data.store
+    store.delete_items(
+        SHOPPING, {i.uid for i in store.shopping if i.status == STATUS_COMPLETED}
+    )
+    await store.async_save()
+    ready = [recipe.title for _, recipe in store.ready_meals()]
+    connection.send_result(msg["id"], {"ready": ready})
 
 
 @websocket_api.websocket_command(

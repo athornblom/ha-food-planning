@@ -1,5 +1,6 @@
 /* The shopping list. */
 import { formatKr, offerDetails, offerTag } from "./offer-tag.js";
+import { NAV_ITEMS, navLocation, navigateTo } from "./nav.js";
 import { DOMAIN, LIST_STRINGS, OFFER_STRINGS } from "./strings.js";
 import { SHARED_CSS, el, errorMessage, findListEntity, nameKey } from "./ui.js";
 
@@ -77,6 +78,8 @@ export class FoodPlanningListCard extends HTMLElement {
     this._unsub = this._hass.connection.subscribeMessage(
       (msg) => {
         this._items = msg.items || [];
+        // Shown until something is added again.
+        if (this._items.some((i) => i.status !== "completed")) this._doneLink = null;
         this._render();
       },
       { type: "todo/item/subscribe", entity_id: this._entity }
@@ -107,6 +110,26 @@ export class FoodPlanningListCard extends HTMLElement {
     } catch (err) {
       this._setStatus(errorMessage(err), true);
       return null;
+    }
+  }
+
+  /** Done shopping: what's ticked off goes, and says what's bought now. */
+  async _finish(button) {
+    const t = this._t;
+    button.disabled = true;
+    try {
+      const { ready } = await this._hass.callWS({ type: `${DOMAIN}/shopping/finish` });
+      // A link to Middagar, when this card is on the generated dashboard.
+      const { base, current } = navLocation();
+      const link = NAV_ITEMS.some((i) => i.path === current) && ready.length;
+      const go = link ? el("button", { cls: "secondary", text: t.toDinners }) : null;
+      go?.addEventListener("click", () => navigateTo(`${base}/middagar`));
+      this._doneLink = el("div", { cls: "done-link" }, el("span", { text: t.finished(ready.length) }), go);
+      this._setStatus("");
+      this._render();
+    } catch (err) {
+      this._setStatus(errorMessage(err), true);
+      button.disabled = false;
     }
   }
 
@@ -161,6 +184,10 @@ export class FoodPlanningListCard extends HTMLElement {
       .note { font-size: 12px; color: var(--secondary-text-color); margin: 12px 0 0; }
       li.has-offer { flex-wrap: wrap; }
       li .offer-pop { flex-basis: 100%; margin-left: 30px; }
+      .all-done { margin: 16px 0 0; font-size: 16px; font-weight: 500; }
+      .finish { display: block; width: 100%; margin-top: 12px; padding: 12px 16px; font-weight: 500; }
+      .done-link { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-top: 12px; }
+      .done-link button { padding: 6px 12px; }
       .savings { font-size: 12px; color: var(--secondary-text-color); margin: 8px 0 0; }
     `,
     });
@@ -176,12 +203,6 @@ export class FoodPlanningListCard extends HTMLElement {
       this.shadowRoot.querySelector("form.add input")?.focus();
     });
 
-    const toolbar = el("div", { cls: "toolbar" });
-    if (done.length) {
-      const clear = el("button", { cls: "secondary", text: t.clear });
-      clear.addEventListener("click", () => this._call("remove_completed_items", {}));
-      toolbar.append(clear);
-    }
     this._status = el("p", { cls: "status", attrs: { hidden: "" } });
 
     const content = [];
@@ -211,6 +232,11 @@ export class FoodPlanningListCard extends HTMLElement {
       });
       content.push(el("h2", {}, el("span", { text: `${t.done} (${done.length})` }), toggle));
       if (this._showDone) content.push(el("ul", {}, ...done.map((item) => this._row(item))));
+      // Where you end up after ticking everything off.
+      if (!open.length) content.push(el("p", { cls: "all-done", text: t.allDone }));
+      const finish = el("button", { cls: "finish", text: t.finish(done.length) });
+      finish.addEventListener("click", () => this._finish(finish));
+      content.push(finish);
     }
 
     const card = el(
@@ -218,7 +244,7 @@ export class FoodPlanningListCard extends HTMLElement {
       {},
       this._config.title === false ? null : el("h1", { text: this._config.title || t.title }),
       addForm,
-      toolbar.childElementCount ? toolbar : null,
+      this._doneLink,
       this._status,
       ...content,
       this._merging === false ? null : el("p", { cls: "note", text: t.merging })

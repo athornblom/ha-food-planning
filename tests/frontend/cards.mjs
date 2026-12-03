@@ -29,7 +29,7 @@ for(const lang of['sv','en']){
  const calls=[];const subs={};
  const rec={uid:'r1',title:'Sås',ingredients:['500 g färs','salt'],steps:['Sjud 10 min.'],meal:null,categories:['Middag'],total_minutes:20,offers:{},servings:'4',notes:'x'};
  const rows=[{key:'färs',text:'800 g färs',texts:['500 g färs','300 g färs'],recipes:['Sås'],staple:false,on_list:false,optional:false},{key:'olja',text:'olja',texts:['olja'],recipes:['Sås'],staple:false,on_list:false,optional:false},{key:'mjölk',text:'mjölk',texts:['mjölk'],recipes:['Sås'],staple:false,on_list:true,optional:false},{key:'salt',text:'salt',texts:['salt'],recipes:['Sås'],staple:true,on_list:false,optional:true}];
- const hass={entities:{a:{platform:'food_planning',translation_key:'shopping_list',entity_id:'todo.x'},b:{platform:'food_planning',translation_key:'offers_source'}},callWS:async m=>{calls.push(m);if(m.type.endsWith('meals/rows'))return{rows:rows.map(r=>({...r}))};if(m.type.endsWith('meals/shop'))return{added:m.products.length};return{response:{added:1}}},connection:{subscribeMessage:async(cb,m)=>{(subs[m.type]??=[]).push(cb);return()=>{}}}};
+ const hass={entities:{a:{platform:'food_planning',translation_key:'shopping_list',entity_id:'todo.x'},b:{platform:'food_planning',translation_key:'offers_source'}},callWS:async m=>{calls.push(m);if(m.type.endsWith('meals/rows'))return{rows:rows.map(r=>({...r}))};if(m.type.endsWith('shopping/finish'))return{ready:['A','B']};if(m.type.endsWith('meals/shop'))return{added:m.products.length};return{response:{added:1}}},connection:{subscribeMessage:async(cb,m)=>{(subs[m.type]??=[]).push(cb);return()=>{}}}};
  const mk=(tag,cfg)=>{const e=document.createElement(tag);e.setConfig({language:lang,...cfg});e.hass=hass;body.append(e);return e};
  const S=reg.get('ll-strategy-dashboard-food-planning');const dash=await S.generate({language:lang},hass);
  assert(dash.views.map(v=>v.path).join()==='recept,middagar,inkopslista,erbjudanden',lang+' views '+dash.views.map(v=>v.path));
@@ -97,7 +97,19 @@ for(const lang of['sv','en']){
  assert(/slås ihop|merged/.test(list.shadowRoot.textContent),lang+' says duplicates are merged');
  for(const cb of subs['food_planning/offers/items/subscribe'])cb({enabled:false,items:{},merging:false});
  assert(!/slås ihop|merged auto/.test(list.shadowRoot.textContent),lang+' but not when that is off');
- assert(list.all().some(n=>n.tag==='button'&&/Rensa|Clear/.test(n.textContent)),lang+' clear basket');
+ {const fin=()=>list.all().find(n=>n._cls.has('finish'));
+ assert(fin()&&/Klar med handlingen \(1\)|Done shopping \(1\)/.test(fin().textContent),lang+' finish button under the basket');
+ assert(!list.all().some(n=>n.tag==='button'&&/Rensa|Clear/.test(n.textContent)),lang+' no button at the top');
+ assert(!/🎉/.test(list.shadowRoot.textContent),lang+' not all done yet');
+ for(const cb of subs['todo/item/subscribe'])cb({items:[{uid:'2',summary:'Bröd',status:'completed'}]});
+ assert(/🎉/.test(list.shadowRoot.textContent),lang+' all in the basket');
+ window.location.pathname='/dashboard-mat/inkopslista';let went=null;window.history.replaceState=(a,b,p)=>{went=p};
+ await fin().click();const last=calls.at(-1);assert(last.type==='food_planning/shopping/finish',lang+' finishes');
+ for(const cb of subs['todo/item/subscribe'])cb({items:[]});
+ assert(/(2|3) (middagar|dinners)/.test(list.shadowRoot.textContent),lang+' says what is bought: '+list.shadowRoot.textContent.slice(-120));
+ await btn(list,/Visa middagar|Show dinners/).click();assert(went==='/dashboard-mat/middagar',lang+' to Middagar '+went);
+ for(const cb of subs['todo/item/subscribe'])cb({items:[{uid:'9',summary:'Ost',status:'needs_action'}]});
+ assert(!/Klart|Done\./.test(list.shadowRoot.textContent),lang+' gone when something new is added');}
  body.children=[];
 }
 // Every text a card uses exists in both languages.

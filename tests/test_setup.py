@@ -237,13 +237,11 @@ def test_set_up_use_reload_and_unload(tmp_path):
             )
         assert hass.states.get("sensor.food_planning_weekly_dinners").state == "1"
         assert tonight() == "Köttfärssås"
-        # Rensa korgen.
-        await hass.services.async_call(
-            "todo",
-            "remove_completed_items",
-            {"entity_id": "todo.food_planning_shopping_list"},
-            blocking=True,
-        )
+        # Klar med handlingen.
+        result = await client.call(type="food_planning/shopping/finish")
+        assert result["result"] == {"ready": ["Köttfärssås"]}
+        # Mjölk and Bröd, which weren't ticked off, stay.
+        assert hass.states.get("todo.food_planning_shopping_list").state == "2"
         assert tonight() == "Köttfärssås"
 
         # Cooked, and undone.
