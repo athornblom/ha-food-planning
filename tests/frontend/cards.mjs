@@ -14,7 +14,7 @@ class N{constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.listen
  all(){return[this,...this.children.flatMap(c=>c.all()),...(this.shadowRoot?this.shadowRoot.all():[])]}
  querySelector(q){const t=q.split(/[ .\[]/)[0];const c=q.match(/^\.([\w-]+)$/);return this.all().find(n=>c?n._cls.has(c[1]):n.tag===t&&q===t)||null}querySelectorAll(){return[]}}
 const reg=new Map();const body=new N('body');
-const document={createElement:t=>{const C=reg.get(t);const n=C?new C():new N(t);n.tag=t;return n},createTextNode:t=>Object.assign(new N('#t'),{_t:t}),body,addEventListener(){},removeEventListener(){},visibilityState:'visible'};
+const document={documentElement:{style:{overflow:''}},createElement:t=>{const C=reg.get(t);const n=C?new C():new N(t);n.tag=t;return n},createTextNode:t=>Object.assign(new N('#t'),{_t:t}),body:Object.assign(body,{style:{overflow:''}}),addEventListener(){},removeEventListener(){},visibilityState:'visible'};
 const ls=new Map();
 Object.assign(globalThis,{HTMLElement:N,Node:N,document,customElements:{get:n=>reg.get(n),define:(n,c)=>{if(reg.has(n))throw Error('dup');reg.set(n,c)}},localStorage:{getItem(){return null},setItem(){}},CustomEvent:class{}});
 globalThis.window={location:{pathname:'/dashboard-mat/recept'},history:{replaceState(){}},dispatchEvent(){},localStorage:{getItem:k=>ls.get(k)??null,setItem:(k,v)=>ls.set(k,v)}};
@@ -124,6 +124,14 @@ for(const [vw,lang] of [[320,'sv'],[360,'sv'],[412,'sv'],[320,'en'],[360,'en']])
  const S2=await import(pathToFileURL(path.join(dir,'strings.js')));const tabs=Object.values(S2.NAV_STRINGS[lang]);
  const need=tabs.reduce((w,x)=>w+x.length*font*0.58+8,0)+3*2+8+2;const have=vw-16;
  assert(need<=have,`tabs at ${vw}px (${lang}): ${Math.round(need)} of ${have}`);}
+const btn=(root,re)=>root.all().find(n=>n.tag==='button'&&re.test(n.textContent));
+// The page behind a recipe doesn't scroll, also with Handla on top.
+{const locked=()=>document.documentElement.style.overflow==='hidden'&&body.style.overflow==='hidden';
+ const c=document.createElement('food-planning-card');c.setConfig({});c.hass={entities:{},connection:{subscribeMessage:async(cb)=>{cb({recipes:[{uid:'x',title:'X',ingredients:['1 lök'],steps:[],categories:[],offers:{}}],kitchen:null,categories:[]});return()=>{}}},callWS:async()=>({rows:[]})};body.append(c);await tick();
+ assert(!locked(),'page scrolls before');c._open('x');assert(locked(),'locked with a recipe open');
+ const d=c._dialog;await btn(d,/Handla|Shop/).click();const chk=body.children.find(n=>n.tag==='food-planning-shop-check');assert(locked(),'locked with Handla on top');
+ chk.remove();assert(locked(),'still locked under the recipe');d.close();assert(!locked(),'scrolls again after closing');
+ c._open('x');c._open('x');c._dialog.close();assert(!locked(),'reopening leaves nothing locked');}
 // Opens on the recipes, or the last tab while there's something to buy.
 for(const [state,expect] of [['0',null],['3','/dashboard-mat/inkopslista'],[undefined,null]]){
  ls.set('food_planning.last_view:/dashboard-mat','inkopslista');let went=null;window.location.pathname='/dashboard-mat/recept';window.history.replaceState=(a,b,p)=>{went=p};

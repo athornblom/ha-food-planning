@@ -4,7 +4,7 @@ import { formatCountdown, formatDuration, recipeDurations } from "./durations.js
 import { offerDetails, offerTag } from "./offer-tag.js";
 import { DOMAIN, OFFER_STRINGS, TIMER_STRINGS } from "./strings.js";
 import { timerHub } from "./timers.js";
-import { SHARED_CSS, cornerButton, el, errorMessage, formatMinutes, hostOf, lines, recipeImage, safeUrl } from "./ui.js";
+import { SHARED_CSS, cornerButton, el, errorMessage, formatMinutes, hostOf, lines, recipeImage, safeUrl, lockScroll } from "./ui.js";
 
 /** Full-screen recipe view, appended to document.body so no card layout clips it. */
 export class FoodPlanningRecipeDialog extends HTMLElement {
@@ -39,12 +39,15 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
   }
 
   connectedCallback() {
+    this._unlock = lockScroll();
     document.addEventListener("keydown", this._onKey);
     document.addEventListener("visibilitychange", this._onVisibility);
     this._unsubTimers = timerHub.subscribe(() => this._updateChips());
   }
 
   disconnectedCallback() {
+    this._unlock?.();
+    this._unlock = null;
     document.removeEventListener("keydown", this._onKey);
     document.removeEventListener("visibilitychange", this._onVisibility);
     if (this._unsubTimers) this._unsubTimers();
@@ -205,6 +208,7 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
         `
       .backdrop {
         position: fixed; inset: 0; z-index: 9999; background: rgba(0, 0, 0, 0.55);
+        overscroll-behavior: contain;
         display: flex; align-items: flex-start; justify-content: center;
         overflow-y: auto; padding: 24px 12px; box-sizing: border-box;
       }
