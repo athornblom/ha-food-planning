@@ -17,7 +17,7 @@ const reg=new Map();const body=new N('body');
 const document={documentElement:{style:{overflow:''}},createElement:t=>{const C=reg.get(t);const n=C?new C():new N(t);n.tag=t;return n},createTextNode:t=>Object.assign(new N('#t'),{_t:t}),body:Object.assign(body,{style:{overflow:''}}),addEventListener(){},removeEventListener(){},visibilityState:'visible'};
 const ls=new Map();
 Object.assign(globalThis,{HTMLElement:N,Node:N,document,customElements:{get:n=>reg.get(n),define:(n,c)=>{if(reg.has(n))throw Error('dup');reg.set(n,c)}},localStorage:{getItem(){return null},setItem(){}},CustomEvent:class{}});
-globalThis.window={location:{pathname:'/dashboard-mat/recept'},history:{replaceState(){}},dispatchEvent(){},localStorage:{getItem:k=>ls.get(k)??null,setItem:(k,v)=>ls.set(k,v)}};
+globalThis.window={innerHeight:800,location:{pathname:'/dashboard-mat/recept'},history:{replaceState(){}},dispatchEvent(){},localStorage:{getItem:k=>ls.get(k)??null,setItem:(k,v)=>ls.set(k,v)}};
 // Home Assistant loads them as modules; Node needs to be told.
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'fp-'));const from=new URL('../../custom_components/food_planning/frontend/',import.meta.url);
 fs.writeFileSync(path.join(dir,'package.json'),'{"type":"module"}');
@@ -132,6 +132,22 @@ const btn=(root,re)=>root.all().find(n=>n.tag==='button'&&re.test(n.textContent)
  const d=c._dialog;await btn(d,/Handla|Shop/).click();const chk=body.children.find(n=>n.tag==='food-planning-shop-check');assert(locked(),'locked with Handla on top');
  chk.remove();assert(locked(),'still locked under the recipe');d.close();assert(!locked(),'scrolls again after closing');
  c._open('x');c._open('x');c._dialog.close();assert(!locked(),'reopening leaves nothing locked');}
+// Pull the recipe down to close it.
+{const c=document.createElement('food-planning-card');c.setConfig({});c.hass={entities:{},connection:{subscribeMessage:async(cb)=>{cb({recipes:[{uid:'p',title:'P',ingredients:[],steps:[],categories:[],offers:{}}],kitchen:null,categories:[]});return()=>{}}}};body.append(c);await tick();
+ const open=()=>{c._open('p');const d=c._dialog;const bd=d.shadowRoot.all().find(n=>n._cls.has('backdrop'));bd.scrollTop=0;return {d,bd,panel:bd.children.find(n=>n._cls.has('panel'))}};
+ const touch=async(bd,type,y,at,n=1)=>{let prevented=false;for(const f of bd.listeners[type]||[])f({touches:Array.from({length:type==='touchend'?0:n},()=>({clientY:y})),timeStamp:at,preventDefault(){prevented=true}});return prevented};
+ const pull=async(bd,ys,step=50,n=1)=>{await touch(bd,'touchstart',ys[0],0,n);let p=false;for(let i=1;i<ys.length;i++)p=await touch(bd,'touchmove',ys[i],i*step,n)||p;await touch(bd,'touchend',0,ys.length*step);return p};
+ let {d,bd,panel}=open();
+ await touch(bd,'touchstart',100,0);await touch(bd,'touchmove',140,50);const p1=await touch(bd,'touchmove',200,100);
+ assert(p1&&panel.style.transform==='translateY(100px)','the view follows the finger: '+panel.style.transform);await touch(bd,'touchend',0,150);
+ await new Promise(r=>setTimeout(r,250));assert(c._dialog===d&&panel.style.transform==='','a short slow pull snaps back');
+ await pull(bd,[100,200,300,400]);await new Promise(r=>setTimeout(r,250));assert(c._dialog===null,'a long pull closes');
+ ({d,bd,panel}=open());await pull(bd,[100,110,150],20);await new Promise(r=>setTimeout(r,250));assert(c._dialog===null,'a quick flick closes');
+ ({d,bd,panel}=open());bd.scrollTop=300;const p2=await pull(bd,[100,300,500]);await new Promise(r=>setTimeout(r,250));assert(c._dialog===d&&!p2,'scrolled down: it just scrolls');
+ bd.scrollTop=0;const p3=await pull(bd,[300,200,100]);assert(c._dialog===d&&!p3,'scrolling up is left alone');
+ await pull(bd,[100,300,500],50,2);await new Promise(r=>setTimeout(r,250));assert(c._dialog===d,'two fingers are left alone (zoom)');
+ d._editing=true;d._render();({bd}={bd:d.shadowRoot.all().find(n=>n._cls.has('backdrop'))});bd.scrollTop=0;await pull(bd,[100,300,500]);await new Promise(r=>setTimeout(r,250));assert(c._dialog===d,'not while editing');
+ d._editing=false;d.close();}
 // Opens on the recipes, or the last tab while there's something to buy.
 for(const [state,expect] of [['0',null],['3','/dashboard-mat/inkopslista'],[undefined,null]]){
  ls.set('food_planning.last_view:/dashboard-mat','inkopslista');let went=null;window.location.pathname='/dashboard-mat/recept';window.history.replaceState=(a,b,p)=>{went=p};

@@ -3,6 +3,7 @@ import { categoryLabel } from "./categories.js";
 import { formatCountdown, formatDuration, recipeDurations } from "./durations.js";
 import { offerDetails, offerTag } from "./offer-tag.js";
 import { DOMAIN, OFFER_STRINGS, TIMER_STRINGS } from "./strings.js";
+import { pullToClose } from "./pull-to-close.js";
 import { timerHub } from "./timers.js";
 import { SHARED_CSS, cornerButton, el, errorMessage, formatMinutes, hostOf, lines, recipeImage, safeUrl, lockScroll } from "./ui.js";
 
@@ -219,6 +220,13 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
         font-family: var(--paper-font-body1_-_font-family, inherit);
       }
       .backdrop { padding-bottom: 140px; }
+      /* Shows that it can be pulled down, on touch screens. */
+      .handle {
+        display: none; position: absolute; z-index: 1; top: 8px; left: 50%; transform: translateX(-50%);
+        width: 40px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.85);
+        box-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
+      }
+      @media (pointer: coarse) { .handle { display: block; } }
       food-planning-timers.floating {
         position: fixed; z-index: 1; left: 50%; bottom: 16px; transform: translateX(-50%);
         width: min(560px, calc(100% - 32px));
@@ -350,6 +358,7 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
     const panel = el(
       "div",
       { cls: "panel", attrs: { role: "dialog", "aria-modal": "true", "aria-label": recipe.title } },
+      this._editing ? null : el("div", { cls: "handle", attrs: { "aria-hidden": "true" } }),
       hasImage ? recipeImage(recipe, "hero") : null,
       corner,
       el("div", { cls: "content" }, ...content)
@@ -366,6 +375,8 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
     backdrop.addEventListener("click", (ev) => {
       if (ev.target === backdrop && !this._editing) this.close();
     });
+    // Not while editing: a pull there is meant for the text.
+    pullToClose(backdrop, panel, () => this.close(), () => !this._editing);
     this.shadowRoot.replaceChildren(this._style(), backdrop);
     if (scrollTop) backdrop.scrollTop = scrollTop;
   }
