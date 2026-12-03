@@ -252,7 +252,10 @@ export const LIST_STRINGS = {
     shopping: {
       title: "Inköpslista", open: "Att köpa", done: "I korgen",
       empty: "Inköpslistan är tom.", add: "Lägg till vara…",
-      clear: "Rensa korgen",
+      finish: (n) => `✓ Klar med handlingen (${n})`,
+      allDone: "Allt är i korgen 🎉",
+      finished: (n) => (n ? `Klart. ${n} ${n === 1 ? "middag är inhandlad" : "middagar är inhandlade"}.` : "Klart."),
+      toDinners: "Visa middagar",
     },
     edit: "Ändra", remove: "Ta bort", save: "Spara", cancel: "Avbryt",
     showDone: (n) => `Visa (${n})`, hideDone: "Dölj",
@@ -262,7 +265,10 @@ export const LIST_STRINGS = {
     shopping: {
       title: "Shopping list", open: "To buy", done: "In the basket",
       empty: "The shopping list is empty.", add: "Add an item…",
-      clear: "Clear basket",
+      finish: (n) => `✓ Done shopping (${n})`,
+      allDone: "Everything is in the basket 🎉",
+      finished: (n) => (n ? `Done. ${n} ${n === 1 ? "dinner is bought" : "dinners are bought"}.` : "Done."),
+      toDinners: "Show dinners",
     },
     edit: "Edit", remove: "Delete", save: "Save", cancel: "Cancel",
     showDone: (n) => `Show (${n})`, hideDone: "Hide",

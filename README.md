@@ -88,7 +88,8 @@ The dashboard is built from these cards, also usable on their own:
 
 - `custom:food-planning-list-card` with `list: shopping`: add, tick off, tap
   to edit, ✕ to delete. Sections are named for what they are ("Att köpa" /
-  "I korgen"). **Rensa korgen** clears what you bought.
+  "I korgen"). **✓ Klar med handlingen**, under what is in the basket, takes it away and
+  says which dinners are bought now.
 - `custom:food-planning-kitchen-card`: what's bought, what's on the list, and
   suggestions.
 - `custom:food-planning-nav`: the tabs between the views. The dashboard opens
