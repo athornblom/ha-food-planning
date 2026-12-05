@@ -44,15 +44,45 @@ export function lines(text) {
     .filter(Boolean);
 }
 
-export const SHARED_CSS = `
-  :host { --fp-radius: var(--ha-card-border-radius, 12px); --fp-danger: var(--error-color, #db4437); }
+// The look: read the shared "HA Dashboard" theme's --hd-* variables when it's installed, otherwise Home
+// Assistant's own theme. Every style block starts with this, so colours and shapes are changed in one place.
+export const TOKENS_CSS = `
+  :host {
+    --fp-bg: var(--hd-bg, var(--primary-background-color));
+    --fp-card: var(--hd-card, var(--ha-card-background, var(--card-background-color)));
+    --fp-raised: var(--hd-raised, var(--secondary-background-color));
+    --fp-border: var(--hd-border, var(--divider-color));
+    --fp-ink: var(--hd-ink, var(--primary-text-color));
+    --fp-ink2: var(--hd-ink2, var(--secondary-text-color));
+    /* Selected and primary things: neutral with the shared theme, HA's accent colour otherwise. */
+    --fp-accent: var(--hd-ink, var(--primary-color));
+    --fp-on-accent: var(--hd-bg, var(--text-primary-color, #fff));
+    --fp-danger: var(--hd-red, var(--error-color, #db4437));
+    --fp-radius: var(--hd-radius-lg, var(--ha-card-border-radius, 12px));
+    /* Recipe tiles and offer cards: cards with a hairline border with the shared theme, as before otherwise. */
+    --fp-surface: var(--hd-card, var(--secondary-background-color));
+    --fp-surface-border: var(--hd-border, transparent);
+    /* Dialogs: like ha-dashboard's sheets with the shared theme. */
+    --fp-sheet: var(--hd-bg, var(--fp-card));
+    --fp-sheet-radius: var(--hd-radius-sheet, 16px);
+    --fp-veil: var(--hd-veil, rgba(0, 0, 0, 0.6));
+    --fp-font: var(--hd-font, var(--paper-font-body1_-_font-family, inherit));
+  }
+`;
+
+export const SHARED_CSS = TOKENS_CSS + `
+  /* Embedded in a host dashboard: the host draws the frame, so the card is just its content. */
+  :host([embedded]) ha-card {
+    background: none; border: none; box-shadow: none; padding: 0;
+    --ha-card-background: transparent; --ha-card-border-width: 0; --ha-card-box-shadow: none;
+  }
   button {
     font: inherit; cursor: pointer; border: none; border-radius: 999px;
-    padding: 8px 16px; background: var(--primary-color); color: var(--text-primary-color, #fff);
+    padding: 8px 16px; background: var(--fp-accent); color: var(--fp-on-accent);
   }
   button.secondary {
-    background: transparent; color: var(--primary-text-color);
-    border: 1px solid var(--divider-color);
+    background: transparent; color: var(--fp-ink);
+    border: 1px solid var(--fp-border);
   }
   button.danger { background: var(--fp-danger); color: #fff; }
   button.danger-outline {
@@ -61,25 +91,25 @@ export const SHARED_CSS = `
   button:disabled { opacity: 0.5; cursor: default; }
   input, textarea {
     font: inherit; box-sizing: border-box; width: 100%; padding: 9px 12px; border-radius: 8px;
-    border: 1px solid var(--divider-color); background: var(--card-background-color);
-    color: var(--primary-text-color);
+    border: 1px solid var(--fp-border); background: var(--fp-card);
+    color: var(--fp-ink);
   }
   .placeholder {
     display: flex; align-items: center; justify-content: center;
-    background: var(--secondary-background-color); color: var(--secondary-text-color);
+    background: var(--fp-raised); color: var(--fp-ink2);
     font-size: 40px;
   }
-  .status { font-size: 14px; color: var(--secondary-text-color); margin: 8px 0 0; }
+  .status { font-size: 14px; color: var(--fp-ink2); margin: 8px 0 0; }
   .status.error { color: var(--fp-danger); }
   .badge {
     display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px;
-    background: var(--secondary-background-color); color: var(--secondary-text-color);
+    background: var(--fp-raised); color: var(--fp-ink2);
   }
   .cat {
     display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500;
     padding: 2px 9px; border-radius: 999px; line-height: 1.5; white-space: nowrap;
     background: color-mix(in srgb, var(--cat) 16%, transparent);
-    color: color-mix(in srgb, var(--cat) 75%, var(--primary-text-color));
+    color: color-mix(in srgb, var(--cat) 75%, var(--fp-ink));
     border: 1px solid color-mix(in srgb, var(--cat) 35%, transparent);
   }
   .cat.dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--cat); }
@@ -90,15 +120,15 @@ export const SHARED_CSS = `
     background: #ffd21f; color: #2a2100; border: none; white-space: nowrap; flex: none;
   }
   .offer-tag b { color: #c62828; font-weight: 700; }
-  .offer-tag.weak { background: color-mix(in srgb, #ffd21f 35%, var(--card-background-color, #fff)); color: var(--primary-text-color); }
+  .offer-tag.weak { background: color-mix(in srgb, #ffd21f 35%, var(--card-background-color, #fff)); color: var(--fp-ink); }
   .offer-tag.weak b { color: inherit; }
   .offer-pop {
     margin: 4px 0 6px; padding: 8px 10px; border-radius: 8px; font-size: 12px; line-height: 1.45;
-    background: var(--secondary-background-color); display: grid; gap: 2px;
+    background: var(--fp-raised); display: grid; gap: 2px;
   }
   .offer-pop .r { display: flex; justify-content: space-between; gap: 12px; }
   .offer-pop .r > :last-child { text-align: right; }
-  .offer-pop .k { color: var(--secondary-text-color); }
+  .offer-pop .k { color: var(--fp-ink2); }
 `;
 
 /** A row of chips to swipe sideways, instead of several rows. */

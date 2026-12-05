@@ -1,6 +1,6 @@
 /* The shopping list. */
 import { formatKr, offerDetails, offerTag } from "./offer-tag.js";
-import { NAV_ITEMS, navLocation, navigateTo } from "./nav.js";
+import { NAV_ITEMS, goToView, navLocation } from "./nav.js";
 import { DOMAIN, LIST_STRINGS, OFFER_STRINGS } from "./strings.js";
 import { SHARED_CSS, el, errorMessage, findListEntity, nameKey } from "./ui.js";
 
@@ -31,6 +31,8 @@ export class FoodPlanningListCard extends HTMLElement {
       throw new Error("list must be 'shopping'");
     }
     this._config = config;
+    // embedded: inside a host dashboard (e.g. ha-dashboard's Mat tab), without its own frame.
+    this.toggleAttribute("embedded", !!config.embedded);
     const strings = LIST_STRINGS[config.language] || LIST_STRINGS.sv;
     this._t = { ...strings, ...strings[config.list] };
     this._o = OFFER_STRINGS[config.language] || OFFER_STRINGS.sv;
@@ -119,11 +121,11 @@ export class FoodPlanningListCard extends HTMLElement {
     button.disabled = true;
     try {
       const { ready } = await this._hass.callWS({ type: `${DOMAIN}/shopping/finish` });
-      // A link to Middagar, when this card is on the generated dashboard.
-      const { base, current } = navLocation();
-      const link = NAV_ITEMS.some((i) => i.path === current) && ready.length;
+      // A link to Middagar, when this card is on the generated dashboard or embedded in a host dashboard.
+      const { current } = navLocation();
+      const link = (this._config.embedded || NAV_ITEMS.some((i) => i.path === current)) && ready.length;
       const go = link ? el("button", { cls: "secondary", text: t.toDinners }) : null;
-      go?.addEventListener("click", () => navigateTo(`${base}/middagar`));
+      go?.addEventListener("click", () => goToView(this, "middagar"));
       this._doneLink = el("div", { cls: "done-link" }, el("span", { text: t.finished(ready.length) }), go);
       this._setStatus("");
       this._render();
@@ -160,35 +162,35 @@ export class FoodPlanningListCard extends HTMLElement {
       h2 {
         display: flex; align-items: center; justify-content: space-between;
         margin: 20px 0 4px; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase;
-        color: var(--secondary-text-color); font-weight: 600;
+        color: var(--fp-ink2); font-weight: 600;
       }
       h2 button { padding: 2px 10px; font-size: 12px; text-transform: none; letter-spacing: 0; }
       ul { list-style: none; margin: 0; padding: 0; }
       li {
         display: flex; align-items: center; gap: 10px; padding: 6px 0;
-        border-bottom: 1px solid var(--divider-color);
+        border-bottom: 1px solid var(--fp-border);
       }
-      li input[type=checkbox] { width: 20px; height: 20px; flex: none; accent-color: var(--primary-color); cursor: pointer; }
+      li input[type=checkbox] { width: 20px; height: 20px; flex: none; accent-color: var(--fp-accent); cursor: pointer; }
       .text { flex: 1; min-width: 0; cursor: text; }
       .summary { line-height: 1.35; overflow-wrap: anywhere; }
-      .done .summary { text-decoration: line-through; color: var(--secondary-text-color); }
-      .desc { font-size: 12px; color: var(--secondary-text-color); margin-top: 2px; }
+      .done .summary { text-decoration: line-through; color: var(--fp-ink2); }
+      .desc { font-size: 12px; color: var(--fp-ink2); margin-top: 2px; }
       .icon-button {
         flex: none; width: 32px; height: 32px; padding: 0; border-radius: 50%;
-        background: transparent; color: var(--secondary-text-color); font-size: 15px;
+        background: transparent; color: var(--fp-ink2); font-size: 15px;
       }
-      .icon-button:hover { background: var(--secondary-background-color); color: var(--fp-danger); }
+      .icon-button:hover { background: var(--fp-raised); color: var(--fp-danger); }
       li.editing { flex-wrap: wrap; }
       li.editing input[type=text] { flex: 1 1 200px; }
-      .empty { color: var(--secondary-text-color); margin: 16px 0 4px; }
-      .note { font-size: 12px; color: var(--secondary-text-color); margin: 12px 0 0; }
+      .empty { color: var(--fp-ink2); margin: 16px 0 4px; }
+      .note { font-size: 12px; color: var(--fp-ink2); margin: 12px 0 0; }
       li.has-offer { flex-wrap: wrap; }
       li .offer-pop { flex-basis: 100%; margin-left: 30px; }
       .all-done { margin: 16px 0 0; font-size: 16px; font-weight: 500; }
       .finish { display: block; width: 100%; margin-top: 12px; padding: 12px 16px; font-weight: 500; }
       .done-link { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-top: 12px; }
       .done-link button { padding: 6px 12px; }
-      .savings { font-size: 12px; color: var(--secondary-text-color); margin: 8px 0 0; }
+      .savings { font-size: 12px; color: var(--fp-ink2); margin: 8px 0 0; }
     `,
     });
 

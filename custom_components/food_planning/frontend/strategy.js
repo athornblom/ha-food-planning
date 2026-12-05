@@ -8,12 +8,16 @@ export class FoodPlanningDashboardStrategy extends HTMLElement {
   static async generate(config, hass) {
     const t = DASHBOARD_STRINGS[config?.language] || DASHBOARD_STRINGS.sv;
     const lang = config?.language ? { language: config.language } : {};
+    // The shared look: use the "HA Dashboard" theme when it's installed (theme: false turns that off,
+    // theme: "Other" picks another). Same theme as ha-dashboard, so both look like one app.
+    const themeName = config?.theme === false ? undefined : config?.theme || (hass?.themes?.themes?.["HA Dashboard"] ? "HA Dashboard" : undefined);
     // Subviews: the header shows a back arrow to wherever the dashboard was
     // opened from (or back_path), and the nav card switches between views.
     const view = (title, path, cards) => ({
       title,
       path,
       subview: true,
+      ...(themeName ? { theme: themeName } : {}),
       ...(config?.back_path ? { back_path: config.back_path } : {}),
       type: "sections",
       max_columns: 3,
