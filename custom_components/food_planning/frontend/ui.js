@@ -59,6 +59,11 @@ export const TOKENS_CSS = `
     --fp-on-accent: var(--hd-bg, var(--text-primary-color, #fff));
     --fp-danger: var(--hd-red, var(--error-color, #db4437));
     --fp-radius: var(--hd-radius-lg, var(--ha-card-border-radius, 12px));
+    /* Buttons and chips, and small tags: rounded rectangles with the shared theme, pills otherwise. */
+    --fp-control-radius: var(--hd-radius-control, 999px);
+    --fp-tag-radius: var(--hd-radius-tag, 999px);
+    /* Base text size of the theme (inputs and buttons inherit it); Home Assistant's otherwise. */
+    font-size: var(--hd-font-size);
     /* Recipe tiles and offer cards: cards with a hairline border with the shared theme, as before otherwise. */
     --fp-surface: var(--hd-card, var(--secondary-background-color));
     --fp-surface-border: var(--hd-border, transparent);
@@ -77,7 +82,7 @@ export const SHARED_CSS = TOKENS_CSS + `
     --ha-card-background: transparent; --ha-card-border-width: 0; --ha-card-box-shadow: none;
   }
   button {
-    font: inherit; cursor: pointer; border: none; border-radius: 999px;
+    font: inherit; cursor: pointer; border: none; border-radius: var(--fp-control-radius);
     padding: 8px 16px; background: var(--fp-accent); color: var(--fp-on-accent);
   }
   button.secondary {
@@ -102,12 +107,12 @@ export const SHARED_CSS = TOKENS_CSS + `
   .status { font-size: 14px; color: var(--fp-ink2); margin: 8px 0 0; }
   .status.error { color: var(--fp-danger); }
   .badge {
-    display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px;
+    display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: var(--fp-tag-radius);
     background: var(--fp-raised); color: var(--fp-ink2);
   }
   .cat {
     display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500;
-    padding: 2px 9px; border-radius: 999px; line-height: 1.5; white-space: nowrap;
+    padding: 2px 9px; border-radius: var(--fp-tag-radius); line-height: 1.5; white-space: nowrap;
     background: color-mix(in srgb, var(--cat) 16%, transparent);
     color: color-mix(in srgb, var(--cat) 75%, var(--fp-ink));
     border: 1px solid color-mix(in srgb, var(--cat) 35%, transparent);

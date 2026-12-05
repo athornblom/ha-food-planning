@@ -149,7 +149,7 @@ type: custom:food-planning-card
 
 The cards follow Home Assistant's theme. If the shared **"HA Dashboard"** theme is installed (it comes with
 [ha-dashboard](https://github.com/athornblom/ha-dashboard), `themes/ha-dashboard.yaml`), they read its
-`--hd-*` variables instead (surfaces, borders, text, accents, font, radius), and the ready-made dashboard
+`--hd-*` variables instead (surfaces, borders, text, accents, font and text size, corner radii), and the ready-made dashboard
 uses it for its views. Change that one theme file and Food Planning and ha-dashboard follow together.
 Without it nothing changes. The mapping is in `TOKENS_CSS` in `frontend/ui.js`.
 
