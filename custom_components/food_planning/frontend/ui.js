@@ -138,7 +138,10 @@ export const SHARED_CSS = TOKENS_CSS + `
 
 /** A row of chips to swipe sideways, instead of several rows. */
 export const CHIP_ROW_CSS = `
-  .chip-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+  .chip-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px;
+    /* Fade out at the card's edges, so a row that goes on looks scrollable rather than cut off. */
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 40px), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 40px), transparent); }
   .chip-row::-webkit-scrollbar { display: none; }
   .chip-row > * { flex: none; white-space: nowrap; }
 `;
