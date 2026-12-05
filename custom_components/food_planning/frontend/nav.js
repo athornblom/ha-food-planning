@@ -1,6 +1,6 @@
 /* Tabs between the views. */
 import { NAV_STRINGS } from "./strings.js";
-import { el, findListEntity, offersEnabled } from "./ui.js";
+import { TOKENS_CSS, el, findListEntity, offersEnabled } from "./ui.js";
 
 export const NAV_ITEMS = [
   { key: "recipes", path: "recept", icon: "📖" },
@@ -29,6 +29,17 @@ export function navLocation() {
 function somethingToBuy(hass) {
   const entity = findListEntity(hass, "shopping_list", "todo.food_planning_shopping_list");
   return Number(hass?.states?.[entity]?.state) > 0;
+}
+
+// Switch to another Food Planning view. Embedded in a host dashboard (config embedded: true), ask the host
+// with a food-planning-navigate event ({ view: "middagar" }); on the generated dashboard, change the
+// address as before, so links like /dashboard-mat/middagar keep working.
+export function goToView(card, path) {
+  if (card._config?.embedded) {
+    card.dispatchEvent(new CustomEvent("food-planning-navigate", { detail: { view: path }, bubbles: true, composed: true }));
+    return;
+  }
+  navigateTo(`${navLocation().base}/${path}`);
 }
 
 export function navigateTo(path) {
@@ -116,18 +127,18 @@ export class FoodPlanningNav extends HTMLElement {
       nav.append(tab);
     }
     const style = el("style", {
-      text: `
+      text: TOKENS_CSS + `
       nav {
         display: flex; gap: 4px; padding: 4px; border-radius: 999px;
-        background: var(--card-background-color); box-shadow: var(--ha-card-box-shadow, none);
-        border: 1px solid var(--divider-color);
+        background: var(--fp-card); box-shadow: var(--ha-card-box-shadow, none);
+        border: 1px solid var(--fp-border);
       }
       button {
         flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px;
         font: inherit; font-weight: 500; cursor: pointer; border: none; border-radius: 999px;
-        padding: 10px 12px; background: transparent; color: var(--primary-text-color);
+        padding: 10px 12px; background: transparent; color: var(--fp-ink);
       }
-      button.active { background: var(--primary-color); color: var(--text-primary-color, #fff); }
+      button.active { background: var(--fp-accent); color: var(--fp-on-accent); }
       food-planning-timers { margin-top: 8px; }
       @media (max-width: 560px) {
         .icon { display: none; }

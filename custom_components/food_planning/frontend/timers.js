@@ -1,7 +1,7 @@
 /* Cooking timers: the shared connection, and the bar. */
 import { formatCountdown } from "./durations.js";
 import { DOMAIN, TIMER_STRINGS } from "./strings.js";
-import { cornerButton, el } from "./ui.js";
+import { TOKENS_CSS, cornerButton, el } from "./ui.js";
 
 /**
  * One subscription to the integration's timers per page, shared by the
@@ -300,19 +300,19 @@ export class FoodPlanningTimers extends HTMLElement {
       list.append(row);
     }
     const style = el("style", {
-      text: `
+      text: TOKENS_CSS + `
       :host { display: block; }
       :host([hidden]) { display: none; }
       .list { display: flex; flex-direction: column; gap: 6px; }
       .row {
         display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px;
-        border-radius: 999px; background: var(--card-background-color, #fff);
-        color: var(--primary-text-color); border: 1px solid var(--divider-color);
+        border-radius: 999px; background: var(--fp-card);
+        color: var(--fp-ink); border: 1px solid var(--fp-border);
         box-shadow: var(--ha-card-box-shadow, 0 2px 8px rgba(0, 0, 0, 0.15));
       }
       .row.paused { opacity: 0.75; }
-      .row.finished { border-color: var(--primary-color); }
-      .row.ringing { animation: pulse 1s ease-in-out infinite; background: var(--primary-color); color: var(--text-primary-color, #fff); }
+      .row.finished { border-color: var(--fp-accent); }
+      .row.ringing { animation: pulse 1s ease-in-out infinite; background: var(--fp-accent); color: var(--fp-on-accent); }
       @keyframes pulse { 50% { transform: scale(1.02); filter: brightness(1.15); } }
       .icon { font-size: 18px; }
       .what { flex: 1; min-width: 0; display: flex; flex-direction: column; }

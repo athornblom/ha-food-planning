@@ -13,6 +13,8 @@ export class FoodPlanningKitchenCard extends RecipesElement {
 
   setConfig(config) {
     this._config = config || {};
+    // embedded: inside a host dashboard (e.g. ha-dashboard's Mat tab), without its own frame.
+    this.toggleAttribute("embedded", !!this._config.embedded);
     this._t = STRINGS[this._config.language] || STRINGS.sv;
     this._o = OFFER_STRINGS[this._config.language] || OFFER_STRINGS.sv;
     this._status = el("p", { cls: "status", attrs: { hidden: "" } });
@@ -168,24 +170,24 @@ export class FoodPlanningKitchenCard extends RecipesElement {
 }
 
 const CSS = `
-      .empty { margin: 0; padding: 16px; color: var(--secondary-text-color); }
-      section + section { border-top: 1px solid var(--divider-color); }
+      .empty { margin: 0; padding: 16px; color: var(--fp-ink2); }
+      section + section { border-top: 1px solid var(--fp-border); }
       header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; padding: 14px 16px 6px; }
       h2 { margin: 0; font-size: 18px; font-weight: 500; }
-      .hint { font-size: 13px; color: var(--secondary-text-color); }
+      .hint { font-size: 13px; color: var(--fp-ink2); }
       .row { display: flex; gap: 12px; align-items: center; padding: 8px 16px; }
-      .row > input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--primary-color); }
+      .row > input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--fp-accent); }
       .thumb { width: 48px; height: 48px; flex: none; border-radius: 8px; object-fit: cover; font-size: 22px; }
       .open { flex: 1; min-width: 0; cursor: pointer; }
-      .open:focus-visible { outline: 2px solid var(--primary-color); border-radius: 4px; }
+      .open:focus-visible { outline: 2px solid var(--fp-accent); border-radius: 4px; }
       .title { font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
-      .meta { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; margin-top: 2px; font-size: 12px; color: var(--secondary-text-color); }
+      .meta { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; margin-top: 2px; font-size: 12px; color: var(--fp-ink2); }
       /* Long ones wrap inside the row. */
       .meta .offer-tag { flex: 0 1 auto; flex-wrap: wrap; max-width: 100%; white-space: normal; gap: 0 4px; box-sizing: border-box; }
       .acts { display: flex; gap: 2px; align-items: center; flex: none; }
       .acts .secondary { padding: 6px 12px; font-size: 13px; white-space: nowrap; }
-      .icon { width: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: 20px; display: flex; align-items: center; justify-content: center; --mdc-icon-size: 22px; background: transparent; color: var(--secondary-text-color); }
-      .icon:hover { background: var(--secondary-background-color); }
+      .icon { width: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: 20px; display: flex; align-items: center; justify-content: center; --mdc-icon-size: 22px; background: transparent; color: var(--fp-ink2); }
+      .icon:hover { background: var(--fp-raised); }
       footer { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 16px 14px; }
       footer .grow { flex: 1 1 auto; }
       .status { padding: 0 16px 14px; margin: 0; }

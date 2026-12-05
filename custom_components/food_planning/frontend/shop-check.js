@@ -124,20 +124,20 @@ export class FoodPlanningShopCheck extends HTMLElement {
       }
       .panel {
         width: 100%; max-width: 560px; max-height: 100%; display: flex; flex-direction: column;
-        background: var(--card-background-color, #fff); color: var(--primary-text-color);
+        background: var(--fp-card); color: var(--fp-ink);
         border-radius: var(--fp-radius); overflow: hidden;
       }
       header, footer { padding: 14px 18px; }
-      footer { display: flex; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--divider-color); }
+      footer { display: flex; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--fp-border); }
       footer .grow { flex: 1; }
       h2 { margin: 0; font-size: 20px; font-weight: 500; }
-      .hint { margin: 4px 0 0; font-size: 13px; color: var(--secondary-text-color); }
+      .hint { margin: 4px 0 0; font-size: 13px; color: var(--fp-ink2); }
       ul { list-style: none; margin: 0; padding: 0 18px; overflow-y: auto; overscroll-behavior: contain; }
-      li { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--divider-color); }
+      li { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--fp-border); }
       label { flex: 1; min-width: 0; display: flex; gap: 12px; align-items: center; padding: 8px 0; cursor: pointer; }
-      label input { width: 22px; height: 22px; flex: none; accent-color: var(--primary-color); }
+      label input { width: 22px; height: 22px; flex: none; accent-color: var(--fp-accent); }
       .what { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
-      .sub { font-size: 12px; color: var(--secondary-text-color); }
+      .sub { font-size: 12px; color: var(--fp-ink2); }
       .home { background: transparent; padding: 0; width: 40px; height: 40px; opacity: 0.35; filter: grayscale(1); flex: none; }
       .home.on { opacity: 1; filter: none; }
       .status { margin: 0; padding: 0 18px 8px; }

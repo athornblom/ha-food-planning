@@ -77,6 +77,7 @@ updates.
      type: custom:food-planning
      # language: sv          # sv (default) or en
      # back_path: /lovelace  # optional: where the back arrow goes
+     # theme: false          # optional: don't use the "HA Dashboard" theme (see Look and theme)
    ```
 
 To rearrange it yourself, use ⋮ → **Take control**: it becomes an ordinary
@@ -143,6 +144,25 @@ type: custom:food-planning-card
   ones, fastest first. Change the time with ✎.
 - Search by recipe name or ingredient, and filter by status, time or
   category.
+
+### Look and theme
+
+The cards follow Home Assistant's theme. If the shared **"HA Dashboard"** theme is installed (it comes with
+[ha-dashboard](https://github.com/athornblom/ha-dashboard), `themes/ha-dashboard.yaml`), they read its
+`--hd-*` variables instead (surfaces, borders, text, accents, font, radius), and the ready-made dashboard
+uses it for its views. Change that one theme file and Food Planning and ha-dashboard follow together.
+Without it nothing changes. The mapping is in `TOKENS_CSS` in `frontend/ui.js`.
+
+### Embedding in another dashboard
+
+Another dashboard can show the cards inside its own page (ha-dashboard's Mat tab does). Add
+`embedded: true` to a card's config: it drops its own frame, and the host draws it. Leave out
+`food-planning-nav`; the host has its own way to switch views, and can show `food-planning-timers` for the
+running timers. When an embedded card wants another view (e.g. "Till middagarna" after shopping), it sends
+a `food-planning-navigate` event (bubbling, composed) with `detail.view` set to the view's path name
+(`recept`, `middagar`, `inkopslista`, `erbjudanden`) instead of changing the address. On the ready-made
+dashboard the addresses work as before: `/dashboard-mat/recept`, `…/middagar`, `…/inkopslista`,
+`…/erbjudanden`.
 
 ### Shopping list
 

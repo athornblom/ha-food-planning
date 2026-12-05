@@ -15,6 +15,8 @@ export class FoodPlanningCard extends RecipesElement {
 
   setConfig(config) {
     this._config = config || {};
+    // embedded: inside a host dashboard (e.g. ha-dashboard's Mat tab), without its own frame.
+    this.toggleAttribute("embedded", !!this._config.embedded);
     this._t = STRINGS[this._config.language] || STRINGS.sv;
     this._o = OFFER_STRINGS[this._config.language] || OFFER_STRINGS.sv;
     this._build();
@@ -49,9 +51,9 @@ export class FoodPlanningCard extends RecipesElement {
       .chips { display: flex; gap: 6px; flex-wrap: wrap; }
       .chip {
         padding: 6px 12px; font-size: 13px; background: transparent;
-        color: var(--primary-text-color); border: 1px solid var(--divider-color);
+        color: var(--fp-ink); border: 1px solid var(--fp-border);
       }
-      .chip.active { background: var(--primary-color); color: var(--text-primary-color, #fff); border-color: transparent; }
+      .chip.active { background: var(--fp-accent); color: var(--fp-on-accent); border-color: transparent; }
       .categories { margin-top: 8px; }
       .categories:empty { display: none; }
       .grid {
@@ -60,11 +62,11 @@ export class FoodPlanningCard extends RecipesElement {
       }
       .tile {
         all: unset; cursor: pointer; display: flex; flex-direction: column; overflow: hidden;
-        border-radius: var(--fp-radius); background: var(--secondary-background-color);
+        border-radius: var(--fp-radius); background: var(--fp-surface); border: 1px solid var(--fp-surface-border);
         box-shadow: var(--ha-card-box-shadow, none); transition: transform 0.15s; position: relative;
       }
       .tile:hover, .tile:focus-visible { transform: translateY(-2px); }
-      .tile:focus-visible { outline: 2px solid var(--primary-color); }
+      .tile:focus-visible { outline: 2px solid var(--fp-accent); }
       .tile img, .tile .placeholder { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
       /* Inline images leave a gap under them, which moved titles out of line. */
       .tile img { display: block; }
@@ -72,27 +74,27 @@ export class FoodPlanningCard extends RecipesElement {
       .tile .badge { background: rgba(0, 0, 0, 0.65); color: #fff; }
       .tile .badge.meal { top: 38px; }
       .tile .badge.time { left: auto; right: 8px; background: rgba(0, 0, 0, 0.65); color: #fff; }
-      .tile .badge.time.quick { background: var(--primary-color); color: var(--text-primary-color, #fff); }
+      .tile .badge.time.quick { background: var(--fp-accent); color: var(--fp-on-accent); }
       .tile .name { padding: 8px 10px 4px; font-weight: 500; line-height: 1.25; }
       .tile .cats { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 10px 6px; }
-      .tile .meta { padding: 0 10px 10px; font-size: 12px; color: var(--secondary-text-color); }
+      .tile .meta { padding: 0 10px 10px; font-size: 12px; color: var(--fp-ink2); }
       .tile .meta:empty { display: none; }
       .tile .cats:empty + .meta:empty { display: none; }
       .tile > :last-child { margin-bottom: 4px; }
       .chip.cat {
         padding: 5px 12px; font-size: 13px; cursor: pointer;
         background: color-mix(in srgb, var(--cat) 16%, transparent);
-        color: color-mix(in srgb, var(--cat) 75%, var(--primary-text-color));
+        color: color-mix(in srgb, var(--cat) 75%, var(--fp-ink));
         border: 1px solid color-mix(in srgb, var(--cat) 35%, transparent);
       }
       .chip.cat.active {
         background: var(--cat); color: #fff; border-color: transparent;
       }
       .chip.cat.active.dot::before { background: #fff; }
-      .chip.edit { border-style: dashed; color: var(--secondary-text-color); }
+      .chip.edit { border-style: dashed; color: var(--fp-ink2); }
       .cat-editor {
         margin-top: 10px; padding: 12px; border-radius: var(--fp-radius);
-        border: 1px solid var(--divider-color); background: var(--secondary-background-color);
+        border: 1px solid var(--fp-border); background: var(--fp-raised);
       }
       .cat-editor h2 { margin: 0 0 8px; font-size: 15px; font-weight: 500; }
       .cat-editor .rows { display: grid; gap: 12px; }
@@ -108,8 +110,8 @@ export class FoodPlanningCard extends RecipesElement {
       .cat-editor .add-row { display: flex; gap: 6px; margin-top: 10px; }
       .cat-editor .add-row input { flex: 1; padding: 6px 10px; }
       .cat-editor .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-      .cat-editor .hint { font-size: 12px; color: var(--secondary-text-color); margin: 8px 0 0; }
-      .empty { margin: 16px 0 0; color: var(--secondary-text-color); }
+      .cat-editor .hint { font-size: 12px; color: var(--fp-ink2); margin: 8px 0 0; }
+      .empty { margin: 16px 0 0; color: var(--fp-ink2); }
       .tile .imgwrap { position: relative; display: block; }
       .tile .imgwrap .offer-tag {
         position: absolute; left: 8px; bottom: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.35); pointer-events: none;

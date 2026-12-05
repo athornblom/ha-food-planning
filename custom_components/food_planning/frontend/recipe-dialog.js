@@ -208,16 +208,17 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
         SHARED_CSS +
         `
       .backdrop {
-        position: fixed; inset: 0; z-index: 9999; background: rgba(0, 0, 0, 0.55);
+        position: fixed; inset: 0; z-index: 9999; background: var(--fp-veil);
+        -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
         overscroll-behavior: contain;
         display: flex; align-items: flex-start; justify-content: center;
         overflow-y: auto; padding: 24px 12px; box-sizing: border-box;
       }
       .panel {
         position: relative; width: 100%; max-width: 760px; overflow: hidden;
-        background: var(--card-background-color, #fff); color: var(--primary-text-color);
-        border-radius: var(--fp-radius); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
-        font-family: var(--paper-font-body1_-_font-family, inherit);
+        background: var(--fp-sheet); color: var(--fp-ink); border: 1px solid var(--fp-border);
+        border-radius: var(--fp-sheet-radius); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+        font-family: var(--fp-font);
       }
       .backdrop { padding-bottom: 140px; }
       /* Shows that it can be pulled down, on touch screens. */
@@ -234,10 +235,10 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
       button.chip {
         display: inline-flex; align-items: center; padding: 1px 10px; margin: 0 2px;
         border-radius: 999px; font-size: 0.95em; line-height: 1.5; white-space: nowrap;
-        background: transparent; color: var(--primary-color);
-        border: 1px solid var(--primary-color); font-variant-numeric: tabular-nums;
+        background: transparent; color: var(--fp-accent);
+        border: 1px solid var(--fp-accent); font-variant-numeric: tabular-nums;
       }
-      button.chip.running, button.chip.finished { background: var(--primary-color); color: var(--text-primary-color, #fff); }
+      button.chip.running, button.chip.finished { background: var(--fp-accent); color: var(--fp-on-accent); }
       button.chip.paused { border-style: dashed; }
       button.chip.done { color: var(--success-color, #43a047); border-color: var(--success-color, #43a047); }
       button.chip.finished { animation: chip-pulse 1s ease-in-out infinite; }
@@ -252,17 +253,17 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
         transition: background 0.15s;
       }
       .corner button:hover { background: rgba(0, 0, 0, 0.65); }
-      .corner button.on { background: var(--primary-color); color: var(--text-primary-color, #fff); }
+      .corner button.on { background: var(--fp-accent); color: var(--fp-on-accent); }
       .corner ha-icon { --mdc-icon-size: 22px; }
       .content { padding: 20px 24px 24px; }
       h2 { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 600; padding-right: 96px; }
       .hero + .corner + .content h2 { padding-right: 0; }
-      .meta { margin: 6px 0 0; color: var(--secondary-text-color); font-size: 14px; }
-      .meta a { color: var(--primary-color); }
+      .meta { margin: 6px 0 0; color: var(--fp-ink2); font-size: 14px; }
+      .meta a { color: var(--fp-accent); }
       .state {
         display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
         margin-top: 14px; padding: 10px 14px; border-radius: 8px;
-        background: var(--secondary-background-color);
+        background: var(--fp-raised);
       }
       .state span { flex: 1; }
       .columns {
@@ -272,14 +273,14 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
       @media (max-width: 640px) { .columns { grid-template-columns: 1fr; } }
       h3 {
         margin: 0 0 8px; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase;
-        color: var(--secondary-text-color); font-weight: 600;
+        color: var(--fp-ink2); font-weight: 600;
       }
       ul.ingredients { list-style: none; margin: 0; padding: 0; }
-      ul.ingredients li { padding: 6px 0; border-bottom: 1px solid var(--divider-color); line-height: 1.35; }
+      ul.ingredients li { padding: 6px 0; border-bottom: 1px solid var(--fp-border); line-height: 1.35; }
       ul.ingredients .what { display: flex; align-items: baseline; gap: 10px; }
       ul.ingredients .offer-tag { margin-left: auto; position: relative; top: -1px; }
       ul.ingredients .offer-pop { margin-left: 0; }
-      .offers-line { font-size: 12px; color: var(--secondary-text-color); margin: 0 0 6px; }
+      .offers-line { font-size: 12px; color: var(--fp-ink2); margin: 0 0 6px; }
       ol.steps { margin: 0; padding: 0; list-style: none; counter-reset: step; }
       ol.steps li {
         counter-increment: step; position: relative; padding: 0 0 14px 40px; line-height: 1.5;
@@ -288,15 +289,15 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
         content: counter(step); position: absolute; left: 0; top: 0;
         width: 26px; height: 26px; border-radius: 50%; font-size: 13px; font-weight: 600;
         display: flex; align-items: center; justify-content: center;
-        background: var(--primary-color); color: var(--text-primary-color, #fff);
+        background: var(--fp-accent); color: var(--fp-on-accent);
       }
       .notes {
         margin-top: 8px; padding: 12px 14px; border-radius: 8px; line-height: 1.5;
-        background: var(--secondary-background-color); white-space: pre-line;
+        background: var(--fp-raised); white-space: pre-line;
       }
       .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; align-items: center; }
       .actions .spacer { flex: 1; }
-      form label { display: block; margin-top: 14px; font-size: 13px; color: var(--secondary-text-color); }
+      form label { display: block; margin-top: 14px; font-size: 13px; color: var(--fp-ink2); }
       form label > input, form label > textarea { margin-top: 4px; }
       form textarea { resize: vertical; line-height: 1.45; }
       .row { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; }
@@ -304,13 +305,13 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
       .pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
       .pick button {
         padding: 6px 12px; font-size: 13px; background: transparent;
-        color: var(--primary-text-color); border: 1px solid var(--divider-color);
+        color: var(--fp-ink); border: 1px solid var(--fp-border);
       }
-      .pick button.on { background: var(--primary-color); color: var(--text-primary-color, #fff); border-color: transparent; }
+      .pick button.on { background: var(--fp-accent); color: var(--fp-on-accent); border-color: transparent; }
       .pick button.cat { padding: 6px 12px; font-size: 13px; opacity: 0.7; }
       .pick button.cat.on { background: var(--cat); color: #fff; opacity: 1; }
       .pick button.cat.on.dot::before { background: #fff; }
-      .hint { font-size: 12px; color: var(--secondary-text-color); margin: 6px 0 0; }
+      .hint { font-size: 12px; color: var(--fp-ink2); margin: 6px 0 0; }
       @media (max-width: 640px) {
         .row { grid-template-columns: 1fr 1fr; }
         .row > :first-child { grid-column: 1 / -1; }

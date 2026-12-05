@@ -25,6 +25,8 @@ export class FoodPlanningOffersCard extends HTMLElement {
 
   setConfig(config) {
     this._config = config || {};
+    // embedded: inside a host dashboard (e.g. ha-dashboard's Mat tab), without its own frame.
+    this.toggleAttribute("embedded", !!this._config.embedded);
     this._t = OFFERS_VIEW_STRINGS[this._config.language] || OFFERS_VIEW_STRINGS.sv;
     this._o = OFFER_STRINGS[this._config.language] || OFFER_STRINGS.sv;
     this._build();
@@ -80,37 +82,37 @@ export class FoodPlanningOffersCard extends HTMLElement {
         `
       ha-card { padding: 16px; }
       h1 { margin: 0; font-size: 20px; font-weight: 500; }
-      .summary { margin: 4px 0 12px; font-size: 13px; color: var(--secondary-text-color); }
+      .summary { margin: 4px 0 12px; font-size: 13px; color: var(--fp-ink2); }
       .chips { margin-top: 10px; }
       .chip {
         padding: 6px 12px; font-size: 13px; background: transparent;
-        color: var(--primary-text-color); border: 1px solid var(--divider-color);
+        color: var(--fp-ink); border: 1px solid var(--fp-border);
       }
-      .chip.active { background: var(--primary-color); color: var(--text-primary-color, #fff); border-color: transparent; }
+      .chip.active { background: var(--fp-accent); color: var(--fp-on-accent); border-color: transparent; }
       .chip.discount.active { background: #ffd21f; color: #2a2100; }
       .grid { display: grid; gap: 10px; margin-top: 14px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
       .offer {
         display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; padding: 10px;
-        border-radius: var(--fp-radius); background: var(--secondary-background-color); align-items: start;
+        border-radius: var(--fp-radius); background: var(--fp-surface); border: 1px solid var(--fp-surface-border); align-items: start;
       }
       .offer img, .offer .placeholder {
         width: 72px; height: 72px; object-fit: contain; border-radius: 8px; background: #fff; font-size: 28px;
       }
       .offer .body { min-width: 0; display: grid; gap: 3px; }
       .offer .head { font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
-      .offer .desc { font-size: 12px; color: var(--secondary-text-color); line-height: 1.35;
+      .offer .desc { font-size: 12px; color: var(--fp-ink2); line-height: 1.35;
         display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
       .offer .price { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; }
-      .offer .ord { font-size: 12px; color: var(--secondary-text-color); }
-      .offer .where { font-size: 12px; color: var(--secondary-text-color); }
-      .offer .why { font-size: 13px; font-weight: 500; color: var(--primary-color); overflow-wrap: anywhere; }
+      .offer .ord { font-size: 12px; color: var(--fp-ink2); }
+      .offer .where { font-size: 12px; color: var(--fp-ink2); }
+      .offer .why { font-size: 13px; font-weight: 500; color: var(--fp-accent); overflow-wrap: anywhere; }
       .offer .row { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
       .offer .add {
         width: 30px; height: 30px; padding: 0; border-radius: 50%; flex: none;
-        background: transparent; color: var(--primary-color); border: 1px solid var(--divider-color); font-size: 18px;
+        background: transparent; color: var(--fp-accent); border: 1px solid var(--fp-border); font-size: 18px;
       }
       .more { margin-top: 12px; }
-      .empty { margin: 16px 0 0; color: var(--secondary-text-color); }
+      .empty { margin: 16px 0 0; color: var(--fp-ink2); }
     `,
     });
     this._summary = el("p", { cls: "summary", text: t.loading });
