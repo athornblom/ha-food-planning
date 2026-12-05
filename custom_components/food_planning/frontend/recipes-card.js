@@ -45,7 +45,9 @@ export class FoodPlanningCard extends RecipesElement {
       ha-card { padding: 16px; }
       h1 { margin: 0 0 12px; font-size: 20px; font-weight: 500; }
       .add { display: flex; gap: 8px; align-items: flex-start; }
-      .add textarea { flex: 1; min-height: 40px; max-height: 200px; resize: vertical; }
+      /* One line, as tall as the button; grows with pasted recipe text (see _growInput). */
+      .add textarea { flex: 1; height: 40px; min-height: 40px; max-height: 200px; line-height: 20px; resize: none; overflow-y: hidden; }
+      .add button { flex: none; height: 40px; }
       .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; }
       .tools input { flex: 1 1 200px; width: auto; }
       .chips { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -121,6 +123,14 @@ export class FoodPlanningCard extends RecipesElement {
     });
 
     this._input = el("textarea", { attrs: { rows: "1", placeholder: t.placeholder } });
+    this._growInput = () => {
+      const box = this._input;
+      box.style.height = "auto";
+      const h = Math.min(Math.max(box.scrollHeight + 2, 40), 200);
+      box.style.height = `${h}px`;
+      box.style.overflowY = h >= 200 ? "auto" : "hidden";
+    };
+    this._input.addEventListener("input", this._growInput);
     this._input.addEventListener("keydown", (ev) => {
       if (ev.key === "Enter" && !ev.shiftKey && URL_RE.test(this._input.value.trim())) {
         ev.preventDefault();
@@ -184,6 +194,7 @@ export class FoodPlanningCard extends RecipesElement {
         return_response: true,
       });
       this._input.value = "";
+      this._growInput();
       const response = result?.response || {};
       this._setStatus((response.created === false ? this._t.exists : this._t.imported)(response.title || ""));
     } catch (err) {
