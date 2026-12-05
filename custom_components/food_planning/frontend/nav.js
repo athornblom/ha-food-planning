@@ -4,8 +4,8 @@ import { TOKENS_CSS, el, findListEntity, offersEnabled } from "./ui.js";
 
 export const NAV_ITEMS = [
   { key: "recipes", path: "recept", icon: "📖" },
-  { key: "dinners", path: "middagar", icon: "🍽" },
   { key: "shopping", path: "inkopslista", icon: "🛒" },
+  { key: "dinners", path: "middagar", icon: "🍽" },
   { key: "offers", path: "erbjudanden", icon: "🏷", offers: true },
 ];
 
@@ -129,13 +129,13 @@ export class FoodPlanningNav extends HTMLElement {
     const style = el("style", {
       text: TOKENS_CSS + `
       nav {
-        display: flex; gap: 4px; padding: 4px; border-radius: 999px;
+        display: flex; gap: 4px; padding: 4px; border-radius: calc(var(--fp-control-radius) + 4px);
         background: var(--fp-card); box-shadow: var(--ha-card-box-shadow, none);
         border: 1px solid var(--fp-border);
       }
       button {
         flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px;
-        font: inherit; font-weight: 500; cursor: pointer; border: none; border-radius: 999px;
+        font: inherit; font-weight: 500; cursor: pointer; border: none; border-radius: var(--fp-control-radius);
         padding: 10px 12px; background: transparent; color: var(--fp-ink);
       }
       button.active { background: var(--fp-accent); color: var(--fp-on-accent); }

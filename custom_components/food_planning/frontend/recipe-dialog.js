@@ -234,7 +234,7 @@ export class FoodPlanningRecipeDialog extends HTMLElement {
       }
       button.chip {
         display: inline-flex; align-items: center; padding: 1px 10px; margin: 0 2px;
-        border-radius: 999px; font-size: 0.95em; line-height: 1.5; white-space: nowrap;
+        border-radius: var(--fp-control-radius); font-size: 0.95em; line-height: 1.5; white-space: nowrap;
         background: transparent; color: var(--fp-accent);
         border: 1px solid var(--fp-accent); font-variant-numeric: tabular-nums;
       }

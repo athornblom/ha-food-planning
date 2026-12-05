@@ -306,7 +306,7 @@ export class FoodPlanningTimers extends HTMLElement {
       .list { display: flex; flex-direction: column; gap: 6px; }
       .row {
         display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px;
-        border-radius: 999px; background: var(--fp-card);
+        border-radius: var(--fp-control-radius); background: var(--fp-card);
         color: var(--fp-ink); border: 1px solid var(--fp-border);
         box-shadow: var(--ha-card-box-shadow, 0 2px 8px rgba(0, 0, 0, 0.15));
       }
@@ -328,7 +328,7 @@ export class FoodPlanningTimers extends HTMLElement {
         width: 36px; height: 36px; padding: 0; border-radius: 50%;
         display: flex; align-items: center; justify-content: center;
       }
-      .plus { padding: 8px 10px; border-radius: 999px; font-size: 13px; white-space: nowrap; }
+      .plus { padding: 8px 10px; border-radius: var(--fp-control-radius); font-size: 13px; white-space: nowrap; }
       button:disabled { opacity: 0.5; }
       ha-icon { --mdc-icon-size: 20px; }
       @media (max-width: 420px) { .plus { display: none; } }
