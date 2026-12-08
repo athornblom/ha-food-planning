@@ -96,10 +96,13 @@ def same_product(a: str, b: str) -> bool:
     """Whether two texts (without amounts) are surely the same thing to buy.
 
     Careful on purpose: "vispgrädde" and "matlagningsgrädde" stay apart.
+    Written apart or together is the same: "vete mjöl", "vete-mjöl", "vetemjöl".
     """
     words_a, words_b = product_words(a), product_words(b)
-    return (
-        bool(words_a)
-        and len(words_a) == len(words_b)
-        and all(same_word(x, y) for x, y in zip(words_a, words_b, strict=True))
-    )
+    if not words_a or not words_b:
+        return False
+    if len(words_a) == len(words_b) and all(
+        same_word(x, y) for x, y in zip(words_a, words_b, strict=True)
+    ):
+        return True
+    return same_word("".join(words_a), "".join(words_b))
