@@ -209,3 +209,10 @@ def test_breakfast_is_not_dinner_tonight():
 )
 def test_only_public_addresses_are_fetched(url, public):
     assert net.is_public_url(url) is public
+
+
+def test_written_apart_or_together_is_merged(store):
+    store.lists["shopping"] = [ShoppingItem("Vetemjöl"), ShoppingItem("Vete mjöl")]
+    store.names = {"vetemjöl": "vetemjöl", "vete mjöl": "vetemjöl"}
+    assert store.merge_duplicates()
+    assert [i.summary for i in store.shopping] == ["Vetemjöl"]
