@@ -30,7 +30,7 @@ from ..const import (
 from ..domain.models import SHOPPING, Recipe, name_key
 from ..domain.sections import SECTIONS
 from ..store import FoodPlanningStore
-from .answers import as_minutes, parse_named, parse_names
+from .answers import as_minutes, parse_named, parse_names, parse_spellings
 from .gateway import async_generate_data
 
 if TYPE_CHECKING:
@@ -68,7 +68,8 @@ PRUNE_ABOVE = 3000
 NAME_STRUCTURE: dict[str, Any] = {
     "names": {
         "description": (
-            "One line per item: '<number> | <product name> | <store section>'."
+            "One line per item: "
+            "'<number> | <product name> | <store section> | <spelling>'."
         ),
         "required": True,
         "selector": {"text": {"multiple": True}},
@@ -82,15 +83,18 @@ follow the way through a Swedish grocery store.
 
 Write exactly one line per item:
 
-<number> | <product name> | <section>
+<number> | <product name> | <section> | <spelling>
 
 Use "-" as the product name for water, salt, black pepper, and optional \
 ingredients such as "till servering", "efter smak", "ev.".
 
 For example:
-1 | schalottenlök | fruit_veg
-2 | parmesan | cheese
-3 | - | spices
+1 | schalottenlök | fruit_veg | =
+2 | parmesan | cheese | 2 parmesan
+3 | vetemjöl | pantry | Vetemjöl
+4 | - | spices | =
+
+(for "2 finhackade schalottenlökar", "2 parmsan", "Vete mjöl" and "salt")
 
 Rules for the product name:
 - In {language}, lowercase, singular, without amount, unit, preparation, \
@@ -104,6 +108,12 @@ products apart that aren't interchangeable: "krossade tomater" and \
 product ("2 msk olivolja + extra till servering" -> "olivolja").
 - When an item is the same product as one of the known names, use that \
 name exactly.
+
+Rules for the spelling:
+- The item exactly as written, with only spelling, spaces between words and \
+a capital first letter fixed. Keep every word, the order, the amount and \
+the unit. Never shorten, translate or add anything.
+- Write "=" when there is nothing to fix.
 
 Sections (use the id before the colon), in the order of a typical Swedish \
 store such as ICA, Coop or Willys:
@@ -199,6 +209,7 @@ async def async_name_items(
             ai_task_entity=entry.options.get(CONF_AI_TASK_ENTITY),
         )
         answers = parse_named(data.get("names"))
+        spellings = parse_spellings(data.get("names"))
         for index, text in enumerate(batch):
             key = name_key(text)
             if index not in answers:
@@ -207,6 +218,8 @@ async def async_name_items(
             name, section = answers[index]
             store.names.setdefault(key, name)
             store.sections[key] = section
+            if (spelling := spellings.get(index)) is not None:
+                store.remember_spelling(text, spelling)
         await store.async_save()
     return named
 
@@ -331,11 +344,13 @@ class ProductNamer:
                 await store.async_save()
 
     def _tidy(self, store: FoodPlanningStore) -> bool:
+        # Before merging, so a corrected item joins the one written right.
+        spelled = store.fix_spelling()
         merged = (
             self._entry.options.get(CONF_MERGE_SHOPPING, DEFAULT_MERGE_SHOPPING)
             and store.merge_duplicates()
         )
-        return bool(self._sort(store) or merged)
+        return bool(self._sort(store) or merged or spelled)
 
     def _sort(self, store: FoodPlanningStore) -> bool:
         if not self._entry.options.get(CONF_SORT_SHOPPING, DEFAULT_SORT_SHOPPING):

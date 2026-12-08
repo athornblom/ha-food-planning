@@ -179,6 +179,11 @@ AI calls. A new item jumps into its section a moment after it's added.
 Turn it off under **Configure** to order the list yourself (with it on, a
 manual reorder is undone).
 
+**Spelling is fixed:** an item you add with a new spelling ("Vete mjöl",
+"2 parmsan") is corrected a moment later ("Vetemjöl", "2 parmesan"), in the
+same AI call that names it. Known spellings never go to the AI, and an item
+you edit is left as you wrote it.
+
 **The same product is added up**, without the AI: "2 msk olivolja" and
 "15 ml olivolja" become "3 msk olivolja". Amounts that can't be converted
 are listed ("2 st + 200 g gul lök"), and different products stay apart

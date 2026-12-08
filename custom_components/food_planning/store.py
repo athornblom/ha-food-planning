@@ -92,6 +92,11 @@ class FoodPlanningStore(Meals):
             for k, v in (data.get("names") or {}).items()
             if isinstance(k, str) and isinstance(v, str)
         }
+        store.spellings = {
+            k: v
+            for k, v in (data.get("spellings") or {}).items()
+            if isinstance(k, str) and isinstance(v, str)
+        }
         store.sections = {
             k: v
             for k, v in (data.get("sections") or {}).items()
@@ -137,6 +142,7 @@ class FoodPlanningStore(Meals):
                 "category_descriptions": self.category_descriptions,
                 "names": self.names,
                 "sections": self.sections,
+                "spellings": self.spellings,
                 "week": asdict(self.week),
                 "cooked": self.cooked,
                 "assumed": self.assumed,

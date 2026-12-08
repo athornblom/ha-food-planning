@@ -86,6 +86,8 @@ class ShoppingItem:
     added_up: str | None = None
     # Written by hand, and enough for these meals: they wait for it.
     waiting: list[str] = field(default_factory=list)
+    # Renamed by the user: its spelling is theirs.
+    edited: bool = False
     uid: str = field(default_factory=_new_uid)
 
 
