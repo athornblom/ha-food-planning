@@ -10,6 +10,7 @@ from .models import (
     Meal,
     Recipe,
     ShoppingItem,
+    name_key,
 )
 from .names import ProductNames
 from .quantities import parse, total
@@ -148,6 +149,21 @@ class ShoppingList(ProductNames):
         names = [n for n in (item.description or "").split(RECIPE_SEPARATOR) if n]
         if recipe.title not in names:
             item.description = RECIPE_SEPARATOR.join([*names, recipe.title])
+
+    def fix_spelling(self) -> bool:
+        """Spell items as the AI said, if the user wrote them and hasn't
+        changed them since. Returns whether any was."""
+        fixed = False
+        for item in self.open_items(SHOPPING):
+            if item.edited or item.recipe_uids or item.sources:
+                continue
+            spelling = self.spellings.get(name_key(item.summary))
+            if spelling is None or spelling == item.summary:
+                continue
+            self.carry_name(item.summary, spelling)
+            item.summary = spelling
+            fixed = True
+        return fixed
 
     def still_to_buy(self, meal: Meal) -> list[str]:
         """The meal's ingredients in open items."""

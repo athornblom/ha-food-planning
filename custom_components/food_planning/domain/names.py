@@ -26,6 +26,9 @@ class ProductNames:
         self.sections: dict[str, str] = {}
         # Products the household always has: not bought unless asked for.
         self.staples: list[str] = []
+        # Item text (see name_key) -> how it is spelled right, e.g. "vete mjöl"
+        # -> "Vetemjöl". From the AI, along with the name.
+        self.spellings: dict[str, str] = {}
 
     def product_name(self, text: str) -> str | None:
         """The product name for an item's text, if known."""
@@ -69,6 +72,19 @@ class ProductNames:
         used.update(name_key(i.summary) for i in self.shopping)
         self.names = {k: v for k, v in self.names.items() if k in used}
         self.sections = {k: v for k, v in self.sections.items() if k in used}
+        self.spellings = {k: v for k, v in self.spellings.items() if k in used}
+
+    def remember_spelling(self, text: str, spelling: str) -> bool:
+        """Keep a corrected spelling, if it only corrects the spelling.
+
+        Its amounts must be the same as written. Returns whether it was kept.
+        """
+        if name_key(spelling) == name_key(text) and spelling == text:
+            return False
+        if parse(spelling).amounts != parse(text).amounts:
+            return False
+        self.spellings[name_key(text)] = spelling
+        return True
 
     def product_key(self, text: str) -> str:
         """The product name of an item's text, or the text if it has none yet."""

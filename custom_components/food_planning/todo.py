@@ -92,6 +92,7 @@ class FoodList(FoodPlanningEntity, TodoListEntity):
         if existing is None:
             raise _item_not_found(item.uid or "")
         if item.summary is not None:
+            existing.edited |= item.summary != existing.summary
             existing.summary = item.summary
         if item.status is not None:
             existing.status = (

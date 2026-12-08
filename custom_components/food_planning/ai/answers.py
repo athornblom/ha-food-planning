@@ -51,6 +51,29 @@ def parse_names(lines: Any) -> dict[int, str]:
     return names
 
 
+def parse_spellings(lines: Any) -> dict[int, str]:
+    """The corrected spelling from '<n> | name | section | spelling' lines.
+
+    As written, not lowercased. Left out when there is none, or it's "=".
+    """
+    if isinstance(lines, str):
+        lines = lines.splitlines()
+    if not isinstance(lines, list):
+        return {}
+    result: dict[int, str] = {}
+    for line in lines:
+        if not (match := _NAME_RE.match(str(line))):
+            continue
+        parts = match.group(2).split("|")
+        # The number's own "|" is already gone: name | section | spelling.
+        if len(parts) < 3:
+            continue
+        spelling = " ".join(parts[2].strip(" \"'").split())
+        if spelling and spelling != "=":
+            result[int(match.group(1)) - 1] = spelling
+    return result
+
+
 def parse_named(lines: Any) -> dict[int, tuple[str, str]]:
     """Parse '<n> | name | section' lines into {n-1: (name, section)}.
 
@@ -58,7 +81,7 @@ def parse_named(lines: Any) -> dict[int, tuple[str, str]]:
     """
     result: dict[int, tuple[str, str]] = {}
     for index, value in parse_names(lines).items():
-        name, _, section = value.rpartition("|") if "|" in value else (value, "", "")
+        name, section = ([*value.split("|"), ""])[:2]
         name = name.strip(" \"'")
         section = section.strip(" \"'")
         if name:
